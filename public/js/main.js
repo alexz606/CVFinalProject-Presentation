@@ -20,21 +20,65 @@ function banner(text, { action } = {}) {
   if (action) { btn.textContent = action.label; btn.onclick = action.run; }
   $('banner').hidden = !text;
 }
+const reloadBanner = (text) => banner(text, { action: { label: 'Reload', run: () => location.reload() } });
 let toastTimer;
-function toast(text) {
-  const t = $('toast'); t.textContent = text; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
+function toast(text, { link } = {}) {
+  const t = $('toast');
+  t.replaceChildren(document.createTextNode(text));
+  if (link) {
+    const a = document.createElement('a');
+    a.href = '#library'; a.textContent = link;
+    t.append(' ', a);
+  }
+  t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, link ? 6000 : 4000);
 }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+function announce(text) { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 30); }
 
-// ---------- engine state (loading OpenCV / ready / error) ----------
+// ---------- storage guard: every library call goes through here ----------
+const RELOAD_TEXT = 'The Library was closed or reset in another tab. Reload this tab to keep using it.';
+const STORAGE_FULL = 'Not enough storage to save. Download this photo now, or delete some photos from the Library.';
+function lostDb() { const e = new Error('Library closed'); e.name = 'InvalidStateError'; return e; }
+/** Run a storage call. Rejects with a named error; flips to the reload banner when the connection is gone. */
+async function dbCall(fn) {
+  if (!db || (typeof store.isOpen === 'function' && !store.isOpen(db))) { db = null; reloadBanner(RELOAD_TEXT); throw lostDb(); }
+  try {
+    return await fn(db);
+  } catch (e) {
+    if (e?.name === 'InvalidStateError' || e?.name === 'VersionError') { db = null; reloadBanner(RELOAD_TEXT); }
+    throw e;
+  }
+}
+function storeErrorText(e, doing) {
+  switch (e?.name) {
+    case 'QuotaExceededError': return STORAGE_FULL;
+    case 'AbortError': return `${doing} was interrupted. Please try again.`;
+    case 'InvalidStateError': case 'VersionError': return RELOAD_TEXT;
+    default: return `${doing} didn't work. Please try again, or reload this tab.`;
+  }
+}
+
+// ---------- status text (plain words; technical details live in <details class="engine-details">) ----------
+let resultStatus = 'Restored';
+function updateStatusText() {
+  const state = document.body.dataset.engine, view = document.body.dataset.view;
+  let t;
+  if (state === 'error') t = "The photo engine couldn't start. Check your connection, then try again.";
+  else if (view === 'working') t = 'Restoring…';
+  else if (view === 'done') t = resultStatus;
+  else if (state === 'ready') t = 'Ready';
+  else t = 'Preparing the photo engine…';
+  $('engine-text').textContent = t;
+}
 function setEngineState({ state, version, sr, message }) {
   document.body.dataset.engine = state;
-  const text = $('engine-text');
   $('engine-retry').hidden = state !== 'error';
-  if (state === 'loading' || state === 'restarting') text.textContent = 'Loading OpenCV… (about 11 MB the first time, then cached)';
-  else if (state === 'ready') text.textContent = `Ready · OpenCV ${version} · ${sr ? 'FSRCNN super resolution loaded' : 'super-resolution model unavailable, Lanczos enlargement'}`;
-  else if (state === 'error') text.textContent = `The restoration engine couldn't start. ${message || ''} Check your connection, then try again.`;
+  const d = $('engine-details-text');
+  if (state === 'loading' || state === 'restarting') d.textContent = 'Loading OpenCV (about 11 MB the first time, then cached)…';
+  else if (state === 'ready') d.textContent = `OpenCV ${version} · ${sr ? 'FSRCNN super resolution loaded' : 'super-resolution model unavailable, using Lanczos enlargement'}`;
+  else if (state === 'error') d.textContent = message || 'The engine did not start.';
+  updateStatusText();
   updateRestoreButton();
 }
 engine.addEventListener('state', (e) => setEngineState(e.detail));
@@ -43,20 +87,23 @@ $('engine-retry').addEventListener('click', () => engine.start().catch(() => {})
 function updateRestoreButton() {
   const busy = document.body.dataset.view === 'working';
   $('restore').disabled = !current || busy;
-  $('restore').textContent = document.body.dataset.engine === 'ready' || busy ? 'Restore' : 'Restore (waits for OpenCV)';
+  $('restore').textContent = document.body.dataset.engine === 'ready' || busy ? 'Restore' : 'Restore (waits for the photo engine)';
 }
 
 function setView(view) {
   document.body.dataset.view = view;           // empty | camera | ready | working | done
+  const hasPhoto = ['ready', 'working', 'done'].includes(view);
   $('dropzone').hidden = view !== 'empty';
   $('camera').hidden = view !== 'camera';
-  $('stage').hidden = !['ready', 'working', 'done'].includes(view);
-  $('controls').hidden = !['ready', 'working', 'done'].includes(view);
+  $('stage').hidden = !hasPhoto;
+  $('compare').hidden = view !== 'done';       // the viewer only exists once there is a result
+  $('img-preview').hidden = view === 'done';   // before that, a plain preview of the chosen photo
+  $('controls').hidden = !hasPhoto;
   $('progress-wrap').hidden = view !== 'working';
   $('result-info').hidden = view !== 'done';
   $('download').hidden = view !== 'done';
-  $('compare-range').disabled = view !== 'done';
   for (const el of $('controls').querySelectorAll('input, select')) el.disabled = view === 'working';
+  updateStatusText();
   updateRestoreButton();
 }
 
@@ -64,25 +111,32 @@ function revokeUrls() { objectUrls.forEach((u) => URL.revokeObjectURL(u)); objec
 const urlFor = (blob) => { const u = URL.createObjectURL(blob); objectUrls.push(u); return u; };
 
 // ---------- input: file, drop, sample, camera ----------
-async function loadPhoto(blob, name) {
+async function loadPhoto(blob, name, { focus = true } = {}) {
   showError('');
   let bitmap;
   try {
     bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
   } catch {
-    showError("This file can't be opened. Try a JPEG, PNG or WebP photo.");
-    return;
+    showError("This file isn't a photo we can open. Try a JPEG or PNG.");
+    (document.body.dataset.view === 'empty' ? $('choose-photo') : $('choose-other')).focus();
+    return false;
   }
+  current?.bitmap?.close?.();
   revokeUrls();
   current = { name, blob, bitmap };
-  $('img-before').src = urlFor(blob);
+  const before = urlFor(blob);
+  $('img-before').src = before;
+  $('img-preview').src = before;
   $('img-after').removeAttribute('src');
   $('after-clip').hidden = true;
   $('photo-name').textContent = name;
   setView('ready');
-  $('restore').focus();
+  announce('Photo added');
+  if (focus) $('restore').focus();
+  return true;
 }
 
+$('choose-photo').addEventListener('click', () => $('file-input').click());
 $('file-input').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (f) loadPhoto(f, f.name);
@@ -98,40 +152,66 @@ dz.addEventListener('drop', (e) => {
 });
 for (const b of document.querySelectorAll('.sample')) {
   b.addEventListener('click', async () => {
-    const res = await fetch(b.dataset.src);                // same-origin sample photo
-    loadPhoto(await res.blob(), b.dataset.src.split('/').pop());
+    try {
+      const res = await fetch(b.dataset.src);                // same-origin sample photo
+      if (!res.ok) throw new Error('bad status');
+      await loadPhoto(await res.blob(), b.dataset.src.split('/').pop());
+    } catch { showError("The sample photo couldn't be loaded. Choose a photo instead."); }
   });
 }
-$('choose-other').addEventListener('click', () => { current = null; revokeUrls(); setView('empty'); });
+$('choose-other').addEventListener('click', () => {
+  current?.bitmap?.close?.(); current = null; revokeUrls(); showError(''); setView('empty'); $('choose-photo').focus();
+});
 
 let stream = null;
-function stopCamera() { stream?.getTracks().forEach((t) => t.stop()); stream = null; $('camera-video').srcObject = null; }
+let camSession = 0;                                          // bumped on cancel/pagehide so a late getUserMedia result is discarded
+const stopStream = (s) => s?.getTracks().forEach((t) => t.stop());
+function stopCamera() { stopStream(stream); stream = null; $('camera-video').srcObject = null; }
 $('camera-open').addEventListener('click', async () => {
-  $('camera-error').hidden = true;
+  $('camera-error').hidden = true; $('camera-choose').hidden = true;
+  const mine = ++camSession;
   setView('camera');
+  let s = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
-    $('camera-video').srcObject = stream;
+    s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
+    if (mine !== camSession || document.body.dataset.view !== 'camera') { stopStream(s); return; }   // cancelled while the prompt was open
+    stream = s;
+    $('camera-video').srcObject = s;
     await $('camera-video').play();
+    $('camera-capture').focus();
   } catch (e) {
+    if (s && s !== stream) stopStream(s);
+    if (mine !== camSession) return;
+    stopCamera();
     $('camera-error').textContent = e.name === 'NotAllowedError'
-      ? 'Camera access is off for this site. Allow it in the browser settings, or choose a photo instead.'
-      : "The camera couldn't start. Choose a photo instead.";
+      ? "Camera access is off. Allow it in your browser's site settings, or choose a photo instead."
+      : 'No camera found, or another app is using it. Choose a photo instead.';
     $('camera-error').hidden = false;
+    $('camera-choose').hidden = false;
+    $('camera-choose').focus();
   }
 });
-$('camera-cancel').addEventListener('click', () => { stopCamera(); setView('empty'); });
+$('camera-cancel').addEventListener('click', () => { camSession++; stopCamera(); setView('empty'); $('camera-open').focus(); });
+$('camera-choose').addEventListener('click', () => { camSession++; stopCamera(); setView('empty'); $('choose-photo').focus(); });
 $('camera-capture').addEventListener('click', async () => {
   const v = $('camera-video');
   if (!v.videoWidth) return;
   const c = new OffscreenCanvas(v.videoWidth, v.videoHeight);
   c.getContext('2d').drawImage(v, 0, 0);
+  camSession++;
   stopCamera();                                            // stop tracks right after capture
   const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
   loadPhoto(blob, `Camera ${new Date().toLocaleString()}.jpg`);
 });
+// Leaving the page (close, navigate, bfcache) must switch the camera off.
+window.addEventListener('pagehide', () => {
+  camSession++;
+  stopCamera();
+  if (document.body.dataset.view === 'camera') setView('empty');
+});
 
 // ---------- restore ----------
+const sharpWord = (v) => (v < 0.5 ? 'Soft' : v <= 1 ? 'Medium' : 'Strong');
 function params() {
   return {
     scratches: $('opt-scratches').checked,
@@ -140,7 +220,11 @@ function params() {
     enlarge: $('opt-enlarge').checked ? 2 : 1,
   };
 }
-$('opt-sharpen').addEventListener('input', (e) => { $('opt-sharpen-out').value = e.target.value; });
+$('opt-sharpen').addEventListener('input', (e) => {
+  const w = sharpWord(Number(e.target.value));
+  $('opt-sharpen-out').value = w;
+  e.target.setAttribute('aria-valuetext', w);
+});
 
 function imageDataFrom(bitmap, maxSide) {
   const s = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -160,39 +244,60 @@ async function encode(rgba, width, height, type, quality, maxSide) {
   return t.convertToBlob({ type, quality });
 }
 
+function setDownload(name) {
+  $('download').href = $('img-after').src;
+  $('download').download = name.replace(/\.[^.]+$/, '') + '-restored.png';
+}
+function showRestored(restoredUrl, name) {
+  $('img-after').src = restoredUrl;
+  $('img-after').alt = `Restored photo: ${name}`;
+  $('after-clip').hidden = false;
+  setDownload(name);
+}
+
 $('controls').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!current) return;
   showError('');
   setView('working');
+  $('cancel').focus();
   $('progress').value = 0;
-  $('progress-text').textContent = document.body.dataset.engine === 'ready' ? 'Starting…' : 'Loading OpenCV…';
+  $('progress-text').textContent = document.body.dataset.engine === 'ready' ? 'Starting…' : 'Preparing the photo engine…';
+  announce('Restoring');
   const t0 = performance.now();
+  let lastStage = null;
   try {
     const p = params();
     const img = imageDataFrom(current.bitmap, PAGE_MAX_SIDE);
     const res = await engine.restore(img, p, {
-      onProgress: (stage, fraction) => { $('progress').value = fraction; $('progress-text').textContent = `${STAGES[stage] || stage}…`; },
+      onProgress: (stage, fraction) => {
+        const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+        const label = `${STAGES[stage] || stage}…`;
+        $('progress').value = fraction;
+        $('progress-text').textContent = `${label} ${pct}%`;
+        if (stage !== lastStage) { lastStage = stage; announce(`${label} ${pct}%`); }   // live region: once per stage
+      },
     });
     $('progress').value = 1; $('progress-text').textContent = 'Saving…';
     // All encoding happens BEFORE the IndexedDB transaction opens.
     const restored = await encode(res.buffer, res.width, res.height, 'image/png');
     const thumb = await encode(res.buffer, res.width, res.height, 'image/jpeg', 0.8, 320);
-    $('img-after').src = urlFor(restored);
-    $('after-clip').hidden = false;
-    $('download').href = $('img-after').src;
-    $('download').download = current.name.replace(/\.[^.]+$/, '') + '-restored.png';
+    showRestored(urlFor(restored), current.name);
     showResultInfo(res, performance.now() - t0);
+    resultStatus = res.damaged && p.scratches ? 'Scratches repaired' : 'Restored';
     setView('done');
     setCompare(50);
+    $('download').focus();
+    announce('Restored. Drag the photo to compare.');
     const scan = {
       id: crypto.randomUUID(), name: current.name, createdAt: Date.now(), params: p,
       width: res.width, height: res.height, damaged: res.damaged, enlargeMethod: res.enlargeMethod, thumb,
     };
     await save(scan, { original: current.blob, restored });
   } catch (err) {
-    if (err.name === 'AbortError') { setView('ready'); toast('Restore cancelled.'); return; }
     setView('ready');
+    $('restore').focus();
+    if (err.name === 'AbortError') { toast('Stopped. Your original photo is untouched.'); return; }
     showError(`Restoring stopped: ${err.message} Try again, or turn off "Enlarge 2×" for very large photos.`);
   }
 });
@@ -200,39 +305,75 @@ $('cancel').addEventListener('click', () => engine.cancel());
 
 function showResultInfo(res, ms) {
   $('info-damage').textContent = res.damaged
-    ? `Likely damaged (${res.scratchesPerMP.toFixed(1)} scratch marks per megapixel) — repaired by inpainting`
-    : `No clear scratch damage found (${res.scratchesPerMP.toFixed(1)} per megapixel); dust specks still cleaned`;
+    ? 'Scratches found and repaired'
+    : 'No clear scratches found; dust specks still cleaned';
   $('info-enlarge').textContent = {
-    'fsrcnn-x2': '2× super resolution (FSRCNN neural network via OpenCV DNN)',
-    'lanczos-x2': '2× Lanczos interpolation (not super resolution: the model was unavailable)',
+    'fsrcnn-x2': 'Enlarged 2× with an AI model',
+    'lanczos-x2': 'Enlarged 2× with standard smoothing (the AI model was unavailable)',
     none: 'Off',
   }[res.enlargeMethod];
   $('info-size').textContent = `${res.width} × ${res.height} px`;
   $('info-time').textContent = `${(ms / 1000).toFixed(1)} s`;
+  const m = { 'fsrcnn-x2': 'FSRCNN super resolution', 'lanczos-x2': 'Lanczos enlargement', none: 'no enlargement' }[res.enlargeMethod];
+  const eng = $('engine-details-text').textContent.split(' · Last')[0];
+  $('engine-details-text').textContent = `${eng} · Last photo: ${m}, ${res.scratchesPerMP.toFixed(1)} scratch marks per megapixel`;
 }
 
+// ---------- compare slider (the .compare element itself is the slider) ----------
+// Value = handle position from the left, 0..100. Before is left of the handle, After right of it,
+// so aria-valuetext reports the restored share, 100 - value.
+const compare = $('compare');
+let comparePos = 50;
 function setCompare(v) {
-  $('compare-range').value = v;
-  $('after-clip').style.clipPath = `inset(0 0 0 ${v}%)`;
+  comparePos = Math.round(Math.min(100, Math.max(0, v)));
+  compare.style.setProperty('--pos', String(comparePos));
+  $('after-clip').style.clipPath = `inset(0 0 0 ${comparePos}%)`;
+  compare.setAttribute('aria-valuenow', String(comparePos));
+  compare.setAttribute('aria-valuetext', `${100 - comparePos}% restored`);
 }
-$('compare-range').addEventListener('input', (e) => setCompare(Number(e.target.value)));
+compare.style.touchAction = 'none';
+const posFromEvent = (e) => {
+  const r = compare.getBoundingClientRect();
+  return r.width ? ((e.clientX - r.left) / r.width) * 100 : comparePos;
+};
+compare.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  compare.setPointerCapture(e.pointerId);
+  compare.focus({ preventScroll: true });
+  setCompare(posFromEvent(e));
+  e.preventDefault();
+});
+compare.addEventListener('pointermove', (e) => { if (compare.hasPointerCapture(e.pointerId)) setCompare(posFromEvent(e)); });
+const endDrag = (e) => { if (compare.hasPointerCapture(e.pointerId)) compare.releasePointerCapture(e.pointerId); };
+compare.addEventListener('pointerup', endDrag);
+compare.addEventListener('pointercancel', endDrag);
+compare.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageUp: 25, PageDown: -25 }[e.key];
+  if (step !== undefined) setCompare(comparePos + step);
+  else if (e.key === 'Home') setCompare(0);
+  else if (e.key === 'End') setCompare(100);
+  else return;
+  e.preventDefault();
+});
 
 // ---------- library ----------
 async function save(scan, blobs) {
   try {
-    await store.saveScan(db, scan, blobs);
-    toast('Saved to Library');
-    await renderLibrary();
+    await dbCall((d) => store.saveScan(d, scan, blobs));
+    toast('Saved to Library', { link: 'View' });
+    renderLibrary();
+    store.persist?.().catch?.(() => {});
   } catch (e) {
-    showError(e.name === 'QuotaExceededError'
-      ? 'Not enough storage to save this photo. Delete some photos from the Library, then try again.'
-      : "Couldn't save to the Library. Close other tabs of this app and try again.");
+    showError(e?.name === 'InvalidStateError' || e?.name === 'VersionError'
+      ? "This photo wasn't saved because the Library is closed. Download it now, then reload this tab."
+      : storeErrorText(e, 'Saving'));
+    $('download').focus();
   }
 }
 
 async function renderLibrary() {
-  if (!db) return;
-  const scans = await store.listScans(db);
+  let scans;
+  try { scans = await dbCall((d) => store.listScans(d)); } catch { return; }
   const grid = $('library-grid');
   for (const img of grid.querySelectorAll('img')) URL.revokeObjectURL(img.src);
   grid.replaceChildren(...scans.map((s) => {
@@ -255,7 +396,7 @@ async function renderLibrary() {
     del.className = 'btn btn-icon'; del.type = 'button'; del.setAttribute('aria-label', `Delete ${s.name}`);
     del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
     open.addEventListener('click', () => openScan(s));
-    del.addEventListener('click', async () => { await store.deleteScan(db, s.id); toast('Deleted'); renderLibrary(); });
+    del.addEventListener('click', () => askDelete(s));
     li.append(open, meta, del);
     return li;
   }));
@@ -266,37 +407,74 @@ async function renderLibrary() {
 }
 
 async function openScan(s) {
-  const [original, restored] = await Promise.all([store.getImage(db, s.id, 'original'), store.getImage(db, s.id, 'restored')]);
+  let original, restored;
+  try {
+    [original, restored] = await dbCall((d) => Promise.all([store.getImage(d, s.id, 'original'), store.getImage(d, s.id, 'restored')]));
+  } catch (e) { showError(storeErrorText(e, 'Opening this photo')); return; }
   if (!original || !restored) { showError('This photo is incomplete. Delete it and restore it again.'); return; }
-  await loadPhoto(original, s.name);
-  $('img-after').src = urlFor(restored);
-  $('after-clip').hidden = false;
-  $('download').href = $('img-after').src;
-  $('download').download = s.name.replace(/\.[^.]+$/, '') + '-restored.png';
-  $('info-damage').textContent = s.damaged ? 'Likely damaged — repaired by inpainting' : 'No clear scratch damage found';
-  $('info-enlarge').textContent = s.enlargeMethod === 'fsrcnn-x2' ? '2× super resolution (FSRCNN)' : s.enlargeMethod === 'lanczos-x2' ? '2× Lanczos interpolation' : 'Off';
+  if (!await loadPhoto(original, s.name, { focus: false })) return;
+  showRestored(urlFor(restored), s.name);
+  $('info-damage').textContent = s.damaged ? 'Scratches found and repaired' : 'No clear scratches found';
+  $('info-enlarge').textContent = s.enlargeMethod === 'fsrcnn-x2' ? 'Enlarged 2× with an AI model' : s.enlargeMethod === 'lanczos-x2' ? 'Enlarged 2× with standard smoothing' : 'Off';
   $('info-size').textContent = `${s.width} × ${s.height} px`;
   $('info-time').textContent = new Date(s.createdAt).toLocaleString();
+  resultStatus = s.damaged ? 'Scratches repaired' : 'Restored';
   setView('done');
   setCompare(50);
+  compare.focus({ preventScroll: true });
   $('stage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
+// ---------- delete (with confirmation) ----------
+let pendingDelete = null;
+function askDelete(s) {
+  pendingDelete = s;
+  $('delete-dialog').returnValue = '';
+  $('delete-dialog').showModal();
+}
+$('delete-dialog').addEventListener('close', async () => {
+  const s = pendingDelete; pendingDelete = null;
+  if (!s || $('delete-dialog').returnValue !== 'delete') return;
+  const ids = [...$('library-grid').children].map((li) => li.dataset.id);
+  const at = ids.indexOf(s.id);
+  try {
+    await dbCall((d) => store.deleteScan(d, s.id));
+  } catch (e) {
+    showError(storeErrorText(e, 'Deleting'));
+    return;
+  }
+  await renderLibrary();
+  announce('Photo deleted');
+  const tiles = [...$('library-grid').children];
+  const target = tiles[Math.min(at, tiles.length - 1)];
+  (target ? target.querySelector('.tile-open') : $(document.body.dataset.view === 'empty' ? 'choose-photo' : 'choose-other')).focus();
+});
+
 // ---------- reset app data ----------
-$('reset').addEventListener('click', () => $('reset-dialog').showModal());
+let resetAbort = null;
+$('reset').addEventListener('click', () => { $('reset-dialog').returnValue = ''; $('reset-dialog').showModal(); });
 $('reset-dialog').addEventListener('close', async () => {
   if ($('reset-dialog').returnValue !== 'reset') return;
   banner('Deleting all app data…');
+  resetAbort = new AbortController();
+  const ctl = resetAbort;
+  const target = db;
+  db = null;                                              // resetAppData closes it; never reuse this connection
   try {
     await store.resetAppData({
-      db,
-      onBlocked: () => banner('Close the other tabs of Old Photo Restorer to finish resetting. This tab will reload by itself.'),
+      db: target,
+      signal: ctl.signal,
+      onBlocked: () => {
+        banner('Close the other tabs of Old Photo Restorer to finish resetting.', { action: { label: 'Cancel reset', run: () => ctl.abort() } });
+        $('banner-action').focus();
+      },
     });
-    db = null;
     location.reload();
   } catch (e) {
-    banner(`Couldn't reset: ${e.message}. Use your browser's "Clear site data" as a last resort.`);
-  }
+    reloadBanner(e?.name === 'AbortError'
+      ? 'Reset cancelled. Reload the page to keep using the Library. Some data may already have been deleted.'
+      : "Couldn't reset the app data. Reload the page and try again, or use your browser's \"Clear site data\" as a last resort.");
+  } finally { resetAbort = null; }
 });
 
 // ---------- start-up ----------
@@ -304,18 +482,15 @@ async function connect() {
   try {
     db = await store.openDB({
       onBlocked: () => banner('Close the other tabs of Old Photo Restorer to finish updating the library. This tab continues by itself.'),
-      onVersionChange: () => {
-        db = null;
-        banner('The library was updated or reset in another tab. Reload this tab to keep using it.', { action: { label: 'Reload', run: () => location.reload() } });
-      },
+      onVersionChange: () => { db = null; reloadBanner('The library changed in another tab. Reload this tab.'); },
+      onClose: () => { db = null; reloadBanner('The library changed in another tab. Reload this tab.'); },
     });
     banner('');
     await renderLibrary();
   } catch (e) {
-    banner(e.name === 'VersionError'
+    reloadBanner(e?.name === 'VersionError'
       ? 'This tab is older than the saved library. Reload to update the app.'
-      : `The library couldn't be opened (${e.name}). If this keeps happening, use Reset app data.`,
-    { action: { label: 'Reload', run: () => location.reload() } });
+      : `The library couldn't be opened (${e?.name}). If this keeps happening, use Reset app data.`);
   }
 }
 
