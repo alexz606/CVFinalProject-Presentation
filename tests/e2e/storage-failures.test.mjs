@@ -103,7 +103,7 @@ test('atomic save: when the second image write fails asynchronously, NOTHING is 
 // BUG for indexeddb-expert (Archie): saveScan queues put(scan) and put(original) and only then put(restored). If that last put throws
 // SYNCHRONOUSLY (DataCloneError for a non-cloneable value) the exception leaves the transaction active; the earlier puts commit.
 // Measured on the shipped code: scans 1, images 1 remain. Fix: wrap the puts in try/catch and call tx.abort() before rethrowing.
-test('atomic save: a synchronous failure of the second write (non-cloneable restored) also saves nothing', { todo: 'BUG-2 saveScan does not abort the transaction on a synchronous put() throw (Archie)' }, async () => {
+test('atomic save: a synchronous failure of the second write (non-cloneable restored) also saves nothing', async () => {
   const ctx = await browser.newContext(); const page = await ctx.newPage(); await page.goto(srv.url + '/resources.html');
   const err = await directSave(page, 'function');
   assert.equal(err?.name, 'DataCloneError');

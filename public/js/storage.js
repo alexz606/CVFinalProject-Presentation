@@ -41,10 +41,19 @@ export function openDB({ name = DB_NAME, version = DB_VERSION, onBlocked, onVers
   });
 }
 
-const txDone = (tx) => new Promise((resolve, reject) => {
+/** Resolve on `complete`; reject on error/abort. `fn` places the requests: if it throws synchronously (e.g.
+ *  DataCloneError from put()), the transaction is aborted (guarded: it may already be finished) so nothing
+ *  commits, and the promise rejects with the ORIGINAL error. It is rejected before abort() is called, so the
+ *  AbortError that onabort reports afterwards is a no-op (a promise settles only once). */
+const txDone = (tx, fn) => new Promise((resolve, reject) => {
   tx.oncomplete = () => resolve();
   tx.onerror = (e) => reject(e.target.error ?? tx.error);   // bubbled request error: tx.error is still null here
   tx.onabort = () => reject(tx.error ?? abortError('Transaction aborted'));
+  try { fn?.(); }
+  catch (err) {
+    reject(err);
+    try { tx.abort(); } catch { /* transaction already finished */ }
+  }
 });
 const req2p = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 
@@ -62,12 +71,12 @@ async function guarded(db, fn) {
 export function saveScan(db, scan, { original, restored } = {}) {
   return guarded(db, () => {
     const tx = db.transaction(['scans', 'images'], 'readwrite', { durability: 'strict' });
-    const done = txDone(tx);
-    tx.objectStore('scans').put(scan);
-    const images = tx.objectStore('images');
-    images.put({ id: `${scan.id}:original`, scanId: scan.id, blob: original });
-    images.put({ id: `${scan.id}:restored`, scanId: scan.id, blob: restored });
-    return done;
+    return txDone(tx, () => {
+      tx.objectStore('scans').put(scan);
+      const images = tx.objectStore('images');
+      images.put({ id: `${scan.id}:original`, scanId: scan.id, blob: original });
+      images.put({ id: `${scan.id}:restored`, scanId: scan.id, blob: restored });
+    });
   });
 }
 
@@ -88,11 +97,11 @@ export function getImage(db, scanId, kind) {
 export function deleteScan(db, id) {
   return guarded(db, () => {
     const tx = db.transaction(['scans', 'images'], 'readwrite');
-    const done = txDone(tx);
-    tx.objectStore('scans').delete(id);
-    tx.objectStore('images').delete(`${id}:original`);
-    tx.objectStore('images').delete(`${id}:restored`);
-    return done;
+    return txDone(tx, () => {
+      tx.objectStore('scans').delete(id);
+      tx.objectStore('images').delete(`${id}:original`);
+      tx.objectStore('images').delete(`${id}:restored`);
+    });
   });
 }
 
