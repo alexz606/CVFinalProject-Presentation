@@ -1,8 +1,8 @@
 /* Design tokens (owner: Sable). Contract: docs/contracts/design-tokens.md. Never hard-code a visual value in app.css. */
 :root {
   color-scheme: light dark;
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-title: 28px; --font-headline: 17px; --font-body: 17px; --font-footnote: 13px;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-title: 28px; --font-title2: 22px; --font-headline: 17px; --font-body: 17px; --font-callout: 15px; --font-footnote: 13px;
   --weight-regular: 400; --weight-semibold: 600;
 
   --label: #1d1d1f; --label-secondary: #6e6e73;
@@ -10,15 +10,23 @@
   --accent-fill: #0071e3; --on-accent: #ffffff; --accent-text: #0066cc;
   --danger-text: #c4161c; --danger-fill: #c4161c; --success-text: #1b7a35;
   --separator: rgb(60 60 67 / 0.18);
-  --glass-tint: rgb(255 255 255 / 0.72);
-  --scrim: rgb(0 0 0 / 0.54);
+  --scrim: rgb(0 0 0 / 0.6); --on-scrim: #ffffff; --media-well: #000000;
 
-  --radius-card: 18px; --radius-bar: 22px; --radius-control: 12px; --hit: 44px;
+  /* Glass: opaque tint colour + alpha, mixed with color-mix(); blur and saturate are tokens too */
+  --glass-tint: #ffffff; --glass-alpha: 72%;
+  --glass-blur: 20px; --glass-saturate: 180%;
+  --glass-edge: rgb(255 255 255 / 0.6);
+
+  --radius-card: 18px; --radius-bar: 22px; --radius-control: 12px; --radius-pill: 999px; --hit: 44px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
-  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  --icon-md: 20px; --icon-xl: 48px; --check-size: 22px; --dot-size: 10px;
+  --grip-w: 44px; --grip-h: 28px; --handle-w: 2px; --ring-w: 3px;
+  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.12);
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.06);
 
-  --dur-fast: 150ms; --dur-med: 250ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 150ms; --dur-med: 250ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.2, .8, .2, 1.1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -27,8 +35,9 @@
     --accent-fill: #0071e3; --on-accent: #ffffff; --accent-text: #4da3ff;
     --danger-text: #ff6961; --danger-fill: #d70015; --success-text: #4cd964;
     --separator: rgb(84 84 88 / 0.6);
-    --glass-tint: rgb(28 28 30 / 0.72);
-    --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --glass-tint: #1c1c1e; --glass-alpha: 72%;
+    --glass-edge: rgb(255 255 255 / 0.2);
+    --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.5);
     --shadow-card: 0 1px 3px rgb(0 0 0 / 0.5);
   }
 }
