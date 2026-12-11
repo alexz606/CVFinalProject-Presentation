@@ -1,0 +1,28 @@
+{
+  "task": "Does the photo show scratch, crease, crack or dust/speck damage that the app should repair?",
+  "positive": "damaged",
+  "labelledBy": "Juno (orchestrator agent), by eye, from full-resolution crops, BEFORE the detector was written or run",
+  "method": "Each image was viewed whole and in native-resolution crops. 'damaged' = defects on the print or negative (scratches, creases, cracks, dust specks, foxing). Scene content (halftone dots, bright floor patches, card borders) does not count.",
+  "labels": {
+    "PHoto 16.jpg": { "damaged": true, "reason": "Dust specks and faint crease marks across the plain sky." },
+    "PHoto 8.jpg": { "damaged": false, "reason": "Clean glass-negative scan; only the printed caption and catalogue number." },
+    "Photo 10.jpg": { "damaged": false, "reason": "Stereo card with worn border; the photo area is clean (bright floor patches are part of the scene)." },
+    "Photo 11.jpg": { "damaged": false, "reason": "Clean print; uniform paper border, no visible scratches." },
+    "Photo 12.jpg": { "damaged": false, "reason": "Clean glass-negative scan with dark borders." },
+    "Photo 13.jpg": { "damaged": true, "reason": "Many small foxing/dust specks over the plain studio background." },
+    "Photo 14.png": { "damaged": false, "reason": "Clean, sharp street photo." },
+    "Photo 15.jpg": { "damaged": false, "reason": "Clean, sharp street photo; only the photographer's stamp." },
+    "Photo 17.webp": { "damaged": false, "reason": "Clean but soft and contrasty; no scratches or specks." },
+    "Photo 18.jpg": { "damaged": false, "reason": "Clean halftone reproduction (dot texture is print, not damage)." },
+    "Photo 19.jpeg": { "damaged": false, "reason": "Faded, low-contrast halftone but no scratches or specks." },
+    "Photo 2.jpg": { "damaged": true, "reason": "Dark specks and small spots in the plain sky of the stereo card." },
+    "Photo 20.jpg": { "damaged": false, "reason": "Clean halftone reproduction." },
+    "Photo 3.jpg": { "damaged": true, "reason": "Long light scratch down the left side and emulsion marks on the glass negative." },
+    "Photo 4.png": { "damaged": false, "reason": "Faded sepia print, no clear scratches or specks in the image area." },
+    "Photo 5.png": { "damaged": true, "reason": "White dust specks and scratches on the dark coat and chair." },
+    "Photo 6.jpg": { "damaged": false, "reason": "Clean, low-resolution portrait." },
+    "Photo 7.jpg": { "damaged": false, "reason": "Clean, low-resolution interior with JPEG blur." },
+    "Photo 9.jpg": { "damaged": false, "reason": "Clean glass-negative scan; hand-written caption only." },
+    "The Lost Cyclist.jpg": { "damaged": true, "reason": "Obvious creases, cracks and a torn corner across the print." }
+  }
+}

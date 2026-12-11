@@ -16,6 +16,10 @@ as a **static site**.
 | 4 | [04-netlify-deployment.md](04-netlify-deployment.md) | Serving opencv.js/Wasm from Netlify: file size, MIME types, `_headers` caching, optional COOP/COEP, verification with curl |
 | 5 | [05-troubleshooting-hangs-and-devtools.md](05-troubleshooting-hangs-and-devtools.md) | Why the app can hang (stuck worker, blocked DB upgrade, memory) and how a user fixes it in Chrome DevTools (Application panel, IndexedDB, Storage, Clear site data) |
 | — | [expert-roster.md](expert-roster.md) | The 12-agent team (roles, one-line jobs, shared skills matrix) that will design, build, test and deploy the app |
+| — | [plan.md](plan.md) | The build plan: phases, tasks, owners, batches, gate decisions |
+| — | [build-log.md](build-log.md) | Every task, hand-off and review of the build, and what was verified |
+| — | [ux-flow.md](ux-flow.md) | The Restore screen's flow and states (engine, view, library, errors) |
+| — | [contracts/](contracts/) | Frozen contracts: worker-protocol, storage-api, pipeline-params, design-tokens |
 | — | [agent-brains.md](agent-brains.md) | Each agent's model (opus, sonnet or haiku) and why, its first name, personality and knowledge folder |
 
 ## The 12 decisions/facts every agent must know

@@ -1,0 +1,276 @@
+{
+  "task": "Does the photo show scratch, crease, crack or dust/speck damage that the app should repair?",
+  "positive": "damaged",
+  "images": 20,
+  "decisionRule": "damaged if scratches per megapixel >= 3.5",
+  "params": {
+    "maxWorkSide": 1200,
+    "scratches": true,
+    "detectSide": 800,
+    "detectKernel": 15,
+    "detectBlur": 0.8,
+    "detectThreshold": 12,
+    "flatGradient": 30,
+    "flatFraction": 0.6,
+    "minScratchLength": 25,
+    "maxScratchWidth": 4,
+    "speckMinArea": 4,
+    "speckMaxArea": 150,
+    "damagedScratchesPerMP": 3.5,
+    "repairLineLength": 21,
+    "repairLineThreshold": 20,
+    "repairMinLength": 30,
+    "repairMaxWidth": 3.5,
+    "inpaintRadius": 3,
+    "denoise": "medium",
+    "sharpen": 0.6,
+    "sharpenSigma": 1.2,
+    "enlarge": 2
+  },
+  "confusion": {
+    "TP": 5,
+    "FP": 6,
+    "FN": 1,
+    "TN": 8
+  },
+  "metrics": {
+    "accuracy": 0.65,
+    "precision": 0.455,
+    "recall": 0.833
+  },
+  "rows": [
+    {
+      "file": "Photo 2.jpg",
+      "width": 1024,
+      "height": 645,
+      "actual": true,
+      "predicted": true,
+      "scratchesPerMP": 4.96,
+      "specksPerMP": 153.8,
+      "outcome": "TP",
+      "reason": "Dark specks and small spots in the plain sky of the stereo card."
+    },
+    {
+      "file": "Photo 3.jpg",
+      "width": 445,
+      "height": 640,
+      "actual": true,
+      "predicted": true,
+      "scratchesPerMP": 3.51,
+      "specksPerMP": 1228.9,
+      "outcome": "TP",
+      "reason": "Long light scratch down the left side and emulsion marks on the glass negative."
+    },
+    {
+      "file": "Photo 4.png",
+      "width": 1024,
+      "height": 499,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 3.21,
+      "specksPerMP": 589.7,
+      "outcome": "TN",
+      "reason": "Faded sepia print, no clear scratches or specks in the image area."
+    },
+    {
+      "file": "Photo 5.png",
+      "width": 500,
+      "height": 500,
+      "actual": true,
+      "predicted": true,
+      "scratchesPerMP": 8,
+      "specksPerMP": 664,
+      "outcome": "TP",
+      "reason": "White dust specks and scratches on the dark coat and chair."
+    },
+    {
+      "file": "Photo 6.jpg",
+      "width": 268,
+      "height": 341,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 623.7,
+      "outcome": "TN",
+      "reason": "Clean, low-resolution portrait."
+    },
+    {
+      "file": "Photo 7.jpg",
+      "width": 486,
+      "height": 362,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 17.05,
+      "specksPerMP": 1318.7,
+      "outcome": "FP",
+      "reason": "Clean, low-resolution interior with JPEG blur."
+    },
+    {
+      "file": "PHoto 8.jpg",
+      "width": 1024,
+      "height": 743,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 8.62,
+      "specksPerMP": 409.5,
+      "outcome": "FP",
+      "reason": "Clean glass-negative scan; only the printed caption and catalogue number."
+    },
+    {
+      "file": "Photo 9.jpg",
+      "width": 640,
+      "height": 464,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 10.1,
+      "specksPerMP": 326.6,
+      "outcome": "FP",
+      "reason": "Clean glass-negative scan; hand-written caption only."
+    },
+    {
+      "file": "Photo 10.jpg",
+      "width": 1024,
+      "height": 533,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 622,
+      "outcome": "TN",
+      "reason": "Stereo card with worn border; the photo area is clean (bright floor patches are part of the scene)."
+    },
+    {
+      "file": "Photo 11.jpg",
+      "width": 1024,
+      "height": 970,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 18.14,
+      "specksPerMP": 656.3,
+      "outcome": "FP",
+      "reason": "Clean print; uniform paper border, no visible scratches."
+    },
+    {
+      "file": "Photo 12.jpg",
+      "width": 1024,
+      "height": 751,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 6.39,
+      "specksPerMP": 670.8,
+      "outcome": "FP",
+      "reason": "Clean glass-negative scan with dark borders."
+    },
+    {
+      "file": "Photo 13.jpg",
+      "width": 662,
+      "height": 1024,
+      "actual": true,
+      "predicted": true,
+      "scratchesPerMP": 7.25,
+      "specksPerMP": 836.6,
+      "outcome": "TP",
+      "reason": "Many small foxing/dust specks over the plain studio background."
+    },
+    {
+      "file": "Photo 14.png",
+      "width": 500,
+      "height": 500,
+      "actual": false,
+      "predicted": true,
+      "scratchesPerMP": 4,
+      "specksPerMP": 460,
+      "outcome": "FP",
+      "reason": "Clean, sharp street photo."
+    },
+    {
+      "file": "Photo 15.jpg",
+      "width": 600,
+      "height": 473,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 366.5,
+      "outcome": "TN",
+      "reason": "Clean, sharp street photo; only the photographer's stamp."
+    },
+    {
+      "file": "PHoto 16.jpg",
+      "width": 811,
+      "height": 608,
+      "actual": true,
+      "predicted": true,
+      "scratchesPerMP": 4.17,
+      "specksPerMP": 695.8,
+      "outcome": "TP",
+      "reason": "Dust specks and faint crease marks across the plain sky."
+    },
+    {
+      "file": "Photo 17.webp",
+      "width": 501,
+      "height": 400,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 444.1,
+      "outcome": "TN",
+      "reason": "Clean but soft and contrasty; no scratches or specks."
+    },
+    {
+      "file": "Photo 18.jpg",
+      "width": 468,
+      "height": 314,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 932.3,
+      "outcome": "TN",
+      "reason": "Clean halftone reproduction (dot texture is print, not damage)."
+    },
+    {
+      "file": "Photo 19.jpeg",
+      "width": 717,
+      "height": 428,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 3.26,
+      "specksPerMP": 1883.5,
+      "outcome": "TN",
+      "reason": "Faded, low-contrast halftone but no scratches or specks."
+    },
+    {
+      "file": "Photo 20.jpg",
+      "width": 468,
+      "height": 300,
+      "actual": false,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 1203.7,
+      "outcome": "TN",
+      "reason": "Clean halftone reproduction."
+    },
+    {
+      "file": "The Lost Cyclist.jpg",
+      "width": 720,
+      "height": 423,
+      "actual": true,
+      "predicted": false,
+      "scratchesPerMP": 0,
+      "specksPerMP": 1155.8,
+      "outcome": "FN",
+      "reason": "Obvious creases, cracks and a torn corner across the print."
+    }
+  ],
+  "showcase": [
+    {
+      "file": "Photo 7.jpg",
+      "outcome": "FP",
+      "slug": "photo-7"
+    },
+    {
+      "file": "The Lost Cyclist.jpg",
+      "outcome": "FN",
+      "slug": "the-lost-cyclist"
+    }
+  ],
+  "generatedBy": "node scripts/evaluate-test-set.mjs"
+}

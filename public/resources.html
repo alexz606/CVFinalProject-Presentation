@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Resources · Old Photo Restorer</title>
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="toolbar glass">
+    <a class="brand" href="/">Old Photo Restorer</a>
+    <nav aria-label="Main">
+      <a href="/">Restore</a>
+      <a href="/how-it-works.html">How it works</a>
+      <a href="/resources.html" aria-current="page">Resources</a>
+    </nav>
+  </header>
+
+  <main id="main" class="page">
+    <section class="card">
+      <h1>Resources</h1>
+      <p>Every document, library and model this project relies on. These are plain links: the app itself never loads anything from another site.</p>
+    </section>
+
+    <section class="card" aria-labelledby="r-project">
+      <h2 id="r-project">This project</h2>
+      <ul class="links">
+        <li><a href="https://github.com/alexz606/CVFinalProject-Presentation">GitHub repository: alexz606/CVFinalProject-Presentation</a> (source code, README with deploy steps)</li>
+        <li><a href="https://github.com/alexz606/CVFinalProject-Presentation/blob/main/docs/README.md">The project guide: research notes index (docs/README.md)</a></li>
+        <li><a href="https://github.com/alexz606/CVFinalProject-Presentation/blob/main/knowledge/README.md">The team knowledge guide: sourced notes and tested examples (knowledge/README.md)</a></li>
+        <li><a href="https://github.com/alexz606/CVFinalProject-Presentation/blob/main/README.md">README: run locally, test and deploy</a></li>
+        <li><a href="https://github.com/alexz606/CVFinalProject-Presentation/tree/main/test_set">Test set: the 20 photos scored on How it works</a></li>
+        <li><a href="/THIRD_PARTY_NOTICES.txt">Third-party licences shipped with this site</a></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="r-opencv">
+      <h2 id="r-opencv">OpenCV.js and the restoration techniques</h2>
+      <ul class="links">
+        <li><a href="https://docs.opencv.org/4.x/d5/d10/tutorial_js_root.html">OpenCV.js tutorials (official)</a></li>
+        <li><a href="https://docs.opencv.org/">OpenCV documentation home</a></li>
+        <li><a href="https://docs.opencv.org/4.x/df/d3d/tutorial_py_inpainting.html">Image inpainting tutorial (Telea method)</a></li>
+        <li><a href="https://docs.opencv.org/4.x/d5/d29/tutorial_dnn_superres_upscale_image_single.html">Super resolution with OpenCV DNN (dnn_superres tutorial)</a></li>
+        <li><a href="https://github.com/opencv/opencv">OpenCV source code on GitHub</a></li>
+        <li><a href="https://www.npmjs.com/package/@techstark/opencv-js">@techstark/opencv-js on npm (the prebuilt opencv.js 4.12.0 this site ships)</a></li>
+        <li><a href="https://github.com/Saafke/FSRCNN_Tensorflow">FSRCNN_Tensorflow: the pretrained x2 super-resolution model (Apache-2.0)</a></li>
+        <li><a href="http://mmlab.ie.cuhk.edu.hk/projects/FSRCNN.html">FSRCNN paper: Accelerating the Super-Resolution Convolutional Neural Network</a></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="r-web">
+      <h2 id="r-web">WebAssembly, Web Workers and IndexedDB</h2>
+      <ul class="links">
+        <li><a href="https://webassembly.org/">WebAssembly (official site)</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Concepts">MDN: WebAssembly concepts</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Memory">MDN: WebAssembly.Memory</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers">MDN: Using Web Workers</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects">MDN: Transferable objects</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB">MDN: Using IndexedDB</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IDBOpenDBRequest/blocked_event">MDN: IDBOpenDBRequest blocked event</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria">MDN: Storage quotas and eviction</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap">MDN: createImageBitmap</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia">MDN: getUserMedia (camera)</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy">MDN: Content-Security-Policy</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy">MDN: Permissions-Policy</a></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control">MDN: Cache-Control</a></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="r-tools">
+      <h2 id="r-tools">Debugging, hosting and design</h2>
+      <ul class="links">
+        <li><a href="https://developer.chrome.com/docs/devtools/storage/indexeddb">Chrome DevTools: view and change IndexedDB data</a></li>
+        <li><a href="https://developer.chrome.com/docs/devtools/memory-problems">Chrome DevTools: fix memory problems</a></li>
+        <li><a href="https://docs.netlify.com/site-deploys/overview/">Netlify: deploy overview</a></li>
+        <li><a href="https://docs.netlify.com/routing/headers/">Netlify: custom headers</a></li>
+        <li><a href="https://docs.netlify.com/platform/caching/">Netlify: caching</a></li>
+        <li><a href="https://developer.apple.com/design/human-interface-guidelines/materials">Apple Human Interface Guidelines: materials</a></li>
+        <li><a href="https://developer.apple.com/design/human-interface-guidelines/progress-indicators">Apple HIG: progress indicators</a></li>
+        <li><a href="https://developer.apple.com/design/human-interface-guidelines/alerts">Apple HIG: alerts</a></li>
+        <li><a href="https://developer.apple.com/design/human-interface-guidelines/accessibility">Apple HIG: accessibility</a></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="r-stuck">
+      <h2 id="r-stuck">If the app gets stuck</h2>
+      <ol>
+        <li>Reload the page.</li>
+        <li>Close other tabs of Old Photo Restorer (an open tab can block a library update).</li>
+        <li>Use <strong>Reset app data</strong> at the bottom of the Restore page. It deletes the saved library in this browser, then reloads.</li>
+        <li>Last resort, in Chrome: DevTools &gt; Application &gt; Storage &gt; Clear site data.</li>
+      </ol>
+    </section>
+  </main>
+  <footer class="footer">
+    <p>Your photos are processed and stored only in this browser. Clearing site data deletes them.</p>
+  </footer>
+</body>
+</html>

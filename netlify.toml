@@ -1,0 +1,107 @@
+# Netlify configuration for Old Photo Restorer (owner: netlify-deploy-engineer).
+# Static site only: no build command, no Functions, no environment secrets.
+# ALL response headers live here (there is deliberately no public/_headers file): if both files set the
+# same path and header, netlify.toml wins, so one source of truth avoids silent overrides.
+# Rules never set the same header twice for a path: /* carries only security headers that are safe
+# everywhere; CSP and Cache-Control are set on disjoint, specific paths.
+
+[build]
+  publish = "public"
+
+# Security baseline for every response
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/how-it-works"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/how-it-works.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/resources"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+[[headers]]
+  for = "/resources.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    Cache-Control = "no-cache"
+
+# The worker's own CSP: opencv.js (Embind) needs eval and Wasm compilation; it may only reach 'self'
+[[headers]]
+  for = "/js/cv-worker.js"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+
+# Our own code and data: names never change, so always revalidate
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Version-named engine and model files: cache for a year, never revalidate
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# WebAssembly MIME type for streaming compilation. The shipped opencv-4.12.0.js embeds its Wasm, so no
+# .wasm file exists today; this rule covers a future split build. Not immutable: the name has no version.
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+
+# Images: cache for a day, then revalidate
+[[headers]]
+  for = "/samples/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+[[headers]]
+  for = "/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

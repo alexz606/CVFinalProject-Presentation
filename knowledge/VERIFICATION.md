@@ -7,37 +7,37 @@ Node v22.23.5; opencv.js: knowledge/.cache/opencv.js; Chromium via preinstalled 
 
 | Example | Result | Time |
 |---|---|---|
-| `frontend-engineer/examples/01-image-input/image-input.test.mjs` | pass | 3.3 s |
-| `frontend-engineer/examples/02-worker-image-roundtrip/roundtrip.test.mjs` | pass | 0.8 s |
+| `frontend-engineer/examples/01-image-input/image-input.test.mjs` | pass | 1.7 s |
+| `frontend-engineer/examples/02-worker-image-roundtrip/roundtrip.test.mjs` | pass | 0.7 s |
 | `frontend-engineer/examples/03-module-mime-check/module-mime.test.mjs` | pass | 1.9 s |
-| `indexeddb-expert/examples/01-schema-migration-and-blobs/migration-and-blobs.test.mjs` | pass | 0.6 s |
+| `indexeddb-expert/examples/01-schema-migration-and-blobs/migration-and-blobs.test.mjs` | pass | 0.5 s |
 | `indexeddb-expert/examples/02-atomic-save-and-rollback/atomic.test.mjs` | pass | 0.6 s |
-| `indexeddb-expert/examples/03-blocked-upgrade-two-tabs/two-tabs.test.mjs` | pass | 2.2 s |
+| `indexeddb-expert/examples/03-blocked-upgrade-two-tabs/two-tabs.test.mjs` | pass | 2.1 s |
 | `meta-agent/examples/01-team-lint/team-lint.test.mjs` | pass | 0.1 s |
 | `meta-agent/examples/02-retrospective/check-retro.test.mjs` | pass | 0.1 s |
 | `netlify-deploy-engineer/examples/01-headers-validate/headers.test.mjs` | pass | 0.1 s |
 | `netlify-deploy-engineer/examples/02-ci-workflow-check/ci-workflow.test.mjs` | pass | 0.1 s |
-| `opencv-js-expert/examples/01-load-and-mat-lifecycle/with-mats.test.mjs` | pass | 1.0 s |
+| `opencv-js-expert/examples/01-load-and-mat-lifecycle/with-mats.test.mjs` | pass | 0.9 s |
 | `opencv-js-expert/examples/02-document-quad-warp/quad-warp.test.mjs` | pass | 0.3 s |
 | `opencv-js-expert/examples/03-adaptive-vs-global-threshold/threshold.test.mjs` | pass | 0.3 s |
 | `orchestrator/examples/01-batch-planner/plan-batches.test.mjs` | pass | 0.1 s |
 | `orchestrator/examples/02-handoff-router/handoff.test.mjs` | pass | 0.1 s |
-| `privacy-security-reviewer/examples/01-csp-page-and-worker/csp.test.mjs` | pass | 1.5 s |
-| `privacy-security-reviewer/examples/02-egress-audit/egress.test.mjs` | pass | 3.1 s |
+| `privacy-security-reviewer/examples/01-csp-page-and-worker/csp.test.mjs` | pass | 1.4 s |
+| `privacy-security-reviewer/examples/02-egress-audit/egress.test.mjs` | pass | 4.0 s |
 | `privacy-security-reviewer/examples/03-licence-notices/notices.test.mjs` | pass | 0.1 s |
 | `qa-test-engineer/examples/01-pipeline-unit-and-quality/pipeline.test.mjs` | pass | 0.6 s |
-| `qa-test-engineer/examples/02-e2e-library-persists/library-persists.test.mjs` | pass | 3.4 s |
-| `qa-test-engineer/examples/03-engine-load-failure/engine-failure.test.mjs` | pass | 11.4 s |
+| `qa-test-engineer/examples/02-e2e-library-persists/library-persists.test.mjs` | pass | 4.3 s |
+| `qa-test-engineer/examples/03-engine-load-failure/engine-failure.test.mjs` | pass | 11.3 s |
 | `technical-writer/examples/01-docs-linter/lint.test.mjs` | pass | 0.1 s |
 | `technical-writer/examples/02-help-troubleshooting/help.test.mjs` | pass | 0.1 s |
 | `technical-writer/examples/03-contract-and-demo/contract-and-demo.test.mjs` | pass | 0.1 s |
 | `ui-designer-apple-liquid-glass/examples/01-tokens-contrast/tokens.test.mjs` | pass | 0.1 s |
 | `ui-designer-apple-liquid-glass/examples/02-glass-toolbar-css/glass-toolbar.test.mjs` | pass | 0.4 s |
 | `ux-designer-apple-hig/examples/01-state-table/state-table.test.mjs` | pass | 0.1 s |
-| `ux-designer-apple-hig/examples/02-progress-and-cancel/progress.test.mjs` | pass | 3.4 s |
-| `ux-designer-apple-hig/examples/03-camera-permission-flow/camera-flow.test.mjs` | pass | 1.6 s |
+| `ux-designer-apple-hig/examples/02-progress-and-cancel/progress.test.mjs` | pass | 3.3 s |
+| `ux-designer-apple-hig/examples/03-camera-permission-flow/camera-flow.test.mjs` | pass | 1.5 s |
 | `webassembly-expert/examples/01-module-memory-basics/tiny-wasm.test.mjs` | pass | 0.1 s |
-| `webassembly-expert/examples/02-streaming-and-mime/streaming-and-mime.test.mjs` | pass | 0.4 s |
+| `webassembly-expert/examples/02-streaming-and-mime/streaming-and-mime.test.mjs` | pass | 0.3 s |
 | `webassembly-expert/examples/03-worker-transfer-terminate/worker.test.mjs` | pass | 2.4 s |
 
 ## Assertions
