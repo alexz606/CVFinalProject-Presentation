@@ -111,9 +111,9 @@ body[data-engine="error"] .dot { background: var(--danger-text); }
 .compare {
   --pos: 50;
   position: relative; overflow: hidden; background: var(--media-well); width: 100%;
-  touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none;
+  touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none;
 }
-.compare img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
+.compare img, .preview { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
 .after-clip { position: absolute; inset: 0; clip-path: inset(0 0 0 calc(var(--pos) * 1%)); }
 .after-clip img { width: 100%; height: 100%; object-fit: contain; }
 .compare-handle {
@@ -153,6 +153,12 @@ body:not([data-view="done"]) .compare-handle { display: none; }
 body:not([data-view="done"]) .tag { display: none; }
 .compare-label { font-size: var(--font-footnote); color: var(--label-secondary); }
 input[type="range"] { width: 100%; min-height: var(--hit); accent-color: var(--accent-fill); }
+
+/* Plain preview of the chosen photo (ready / working): same full-bleed treatment as the compare viewer */
+.preview { background: var(--media-well); }
+.stage > .preview { margin: 0; }
+.page-title { font-size: var(--font-title); line-height: 1.2; margin: 0 0 var(--space-2); }
+#camera-choose { justify-self: start; }
 
 /* Engine details disclosure */
 .engine-details { font-size: var(--font-footnote); color: var(--label-secondary); margin: 0 0 var(--space-4); }
