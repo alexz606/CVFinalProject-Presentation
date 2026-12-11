@@ -1,6 +1,8 @@
-# Worker protocol (v1.1)
+# Worker protocol (v1.2)
 
 The page talks to one classic Web Worker, `public/js/cv-worker.js`, through `public/js/engine.js`. All OpenCV work happens in the worker; the page never touches `cv`. Owner: webassembly-expert. Consumers: frontend-engineer (`main.js`), qa-test-engineer.
+
+v1.2 (additive): `result.srError`, per-tile-row `enlarge` progress. The worker never passes `opts.tuned` to the pipeline.
 
 v1.1 is backwards compatible with v1 for `main.js`: same Engine API, same message names. Changes: worker-side param/buffer validation, an SR self-test at start-up, `heapBytes` on `ready`/`error`, and the supervisor rules below (cancel while loading, busy rejection, recycle on error/heap, liveness timeout).
 
@@ -44,8 +46,8 @@ Missing keys take the pipeline defaults. The pipeline (`withParams`) validates a
 | `type` | Fields | When |
 |---|---|---|
 | `ready` | `version: string` (OpenCV version), `sr: boolean` (FSRCNN loaded **and** self-test passed), `srError?: string`, `heapBytes: number` | once, after step 4 |
-| `progress` | `id`, `stage: 'detect'\|'scratches'\|'denoise'\|'sharpen'\|'enlarge'`, `fraction: 0..1` | at each stage start, plus a **heartbeat** (same `stage`/`fraction` repeated) at most once per second during FSRCNN tiles; each one is a liveness signal. Consumers must accept repeats. |
-| `result` | `id`, `width`, `height`, `buffer: ArrayBuffer` (RGBA, transferred), `damaged: boolean`, `scratchesPerMP: number`, `specksPerMP: number`, `enlargeMethod: 'fsrcnn-x2'\|'lanczos-x2'\|'none'`, `timings: object`, `heapBytes: number` | job done |
+| `progress` | `id`, `stage: 'detect'\|'scratches'\|'denoise'\|'sharpen'\|'enlarge'`, `fraction: 0..1` (never decreases within a job) | at each stage start, once per FSRCNN tile row (`enlarge`, 0.7 rising to 0.98), plus a **heartbeat** (last `stage`/`fraction` repeated) only when no progress was posted for 1 s, i.e. during a slow tile. Each one is a liveness signal. Consumers must accept repeats. |
+| `result` | `id`, `width`, `height`, `buffer: ArrayBuffer` (RGBA, transferred), `damaged: boolean`, `scratchesPerMP: number`, `specksPerMP: number`, `enlargeMethod: 'fsrcnn-x2'\|'lanczos-x2'\|'none'`, `srError: string\|null`, `timings: object`, `heapBytes: number` | job done. `srError` is `null` unless FSRCNN threw mid-job and the stage fell back to Lanczos (`enlargeMethod: 'lanczos-x2'`); the job still succeeds. This is distinct from `ready.srError` (start-up self-test). |
 | `error` | `id` (or `null` during start-up), `message: string`, `phase: 'init'\|'job'`, `heapBytes?: number` | any failure; OpenCV numeric exceptions are decoded with `cv.exceptionFromPtr` |
 
 ## Supervisor rules (`engine.js`)

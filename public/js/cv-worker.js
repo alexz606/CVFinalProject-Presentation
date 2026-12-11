@@ -131,6 +131,7 @@ self.onmessage = async (ev) => {
     // Liveness heartbeat: FSRCNN runs one forward() per tile with no stage change for seconds; repeat the
     // current stage/fraction at most once per HEARTBEAT_MS so the supervisor's idle timer sees progress.
     const beat = () => { if (performance.now() - lastPost >= HEARTBEAT_MS) post(stage, fraction); };
+    // Never pass opts.tuned: tuned internals are for Node tests/evaluation only (pipeline-params.md).
     result = RestorePipeline.restore(api, src, params, {
       net: net && withHeartbeat(net, beat), now: () => performance.now(),
       onProgress: post,
@@ -139,7 +140,7 @@ self.onmessage = async (ev) => {
     postMessage({
       type: 'result', id, width: result.width, height: result.height, buffer: out.buffer,
       damaged: result.damaged, scratchesPerMP: result.scratchesPerMP, specksPerMP: result.specksPerMP,
-      enlargeMethod: result.enlargeMethod, timings: result.timings, heapBytes: api.HEAP8.length,
+      enlargeMethod: result.enlargeMethod, srError: result.srError ?? null, timings: result.timings, heapBytes: api.HEAP8.length,
     }, [out.buffer]);
   } catch (e) {
     postMessage({ type: 'error', id, phase: 'job', message: errText(e), heapBytes: api ? api.HEAP8.length : undefined });
