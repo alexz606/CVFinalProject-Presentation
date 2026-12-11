@@ -4,6 +4,7 @@
 # same path and header, netlify.toml wins, so one source of truth avoids silent overrides.
 # Rules never set the same header twice for a path: /* carries only security headers that are safe
 # everywhere; CSP and Cache-Control are set on disjoint, specific paths.
+# Check the result with: npm run check:headers   (add -- --url <site> to compare a live deploy)
 
 [build]
   publish = "public"
@@ -17,44 +18,21 @@
     Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
     Cross-Origin-Opener-Policy = "same-origin"
 
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
+# Page CSP for every HTML page (strict: no eval, no inline script or style, nothing third-party).
+# Netlify has no variables, so this string is repeated in the two rules below; the unit test
+# (tests/unit/headers.test.mjs) fails if they differ. Two rules cover every page because:
+#   "/"       is the root page (index.html);
+#   "/:page"  is one path segment, so it matches pretty URLs (/how-it-works, /resources) and
+#             files at the root (/index.html, /how-it-works.html, /resources.html).
+# A page in a subfolder needs its own rule; the unit test fails until one is added.
 [[headers]]
   for = "/"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
     Cache-Control = "no-cache"
 
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
 [[headers]]
-  for = "/index.html"
-  [headers.values]
-    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    Cache-Control = "no-cache"
-
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
-[[headers]]
-  for = "/how-it-works"
-  [headers.values]
-    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    Cache-Control = "no-cache"
-
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
-[[headers]]
-  for = "/how-it-works.html"
-  [headers.values]
-    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    Cache-Control = "no-cache"
-
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
-[[headers]]
-  for = "/resources"
-  [headers.values]
-    Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-    Cache-Control = "no-cache"
-
-# Page CSP (strict: no eval, no inline script or style, nothing third-party)
-[[headers]]
-  for = "/resources.html"
+  for = "/:page"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
     Cache-Control = "no-cache"

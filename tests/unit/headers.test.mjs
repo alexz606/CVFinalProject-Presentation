@@ -2,12 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadNetlifyHeaders } from '../../scripts/serve.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadNetlifyHeaders, startServer } from '../../scripts/serve.mjs';
+import { loadRules, publicFiles, urlsFor, runConfigChecks, rulesFor } from '../../scripts/check-headers.mjs';
 
 const rules = await loadNetlifyHeaders();
 const valuesFor = (p) => rules.filter((r) => r.forRegExp.test(p));
 const header = (p, name) => valuesFor(p).map((r) => Object.entries(r.values).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1]).filter(Boolean);
 const toml = fs.readFileSync('netlify.toml', 'utf8');
+const PAGE_CSP_RULES = ['/', '/:page'];
 
 test('publish folder is public, no build command, no functions', () => {
   assert.match(toml, /\[build\][^[]*publish\s*=\s*"public"/);
@@ -27,6 +31,23 @@ test('no path gets the same header from two rules', () => {
       seen.set(k.toLowerCase(), r.for);
     }
   }
+});
+
+test('every public HTML page, its pretty URL and / get exactly one page CSP', async () => {
+  const html = (await publicFiles()).filter((f) => f.endsWith('.html'));
+  assert.ok(html.length >= 3, 'expected the public HTML pages to be found');
+  for (const f of html) for (const u of urlsFor(f)) {
+    const c = header(u, 'Content-Security-Policy');
+    assert.equal(c.length, 1, `${u} (from public/${f}) has ${c.length} page CSP rules; add a rule or fix the path in netlify.toml`);
+    assert.doesNotMatch(c[0], /unsafe-eval|unsafe-inline|https?:|\*/, u);
+  }
+  assert.equal(header('/', 'Content-Security-Policy').length, 1);
+});
+
+test('the page CSP lives in exactly two netlify.toml rules, with identical text', () => {
+  const pageRules = rules.filter((r) => r.values['Content-Security-Policy'] && !r.values['Content-Security-Policy'].includes("'unsafe-eval'"));
+  assert.deepEqual(pageRules.map((r) => r.for).sort(), [...PAGE_CSP_RULES].sort());
+  assert.equal(new Set(pageRules.map((r) => r.values['Content-Security-Policy'])).size, 1, 'the two page CSP strings differ');
 });
 
 test('pages get one strict CSP: no eval, no inline, nothing third-party', () => {
@@ -69,4 +90,41 @@ test('security baseline on every path: nosniff, no referrer, camera only for sel
     assert.deepEqual(header(p, 'Referrer-Policy'), ['no-referrer'], p);
     assert.match(header(p, 'Permissions-Policy')[0], /camera=\(self\)/);
   }
+});
+
+test('the scripts/check-headers.mjs rules all pass on this netlify.toml and public/', async () => {
+  const results = runConfigChecks({ rules: await loadRules(), files: await publicFiles() });
+  assert.ok(results.length >= 10, 'checks missing');
+  for (const r of results) assert.deepEqual(r.problems, [], r.name);
+});
+
+test('the local server (scripts/serve.mjs) sends exactly one page CSP and the worker CSP over HTTP', async () => {
+  const s = await startServer({ port: 0 });
+  try {
+    const expectCsp = (p, value) => {
+      return fetch(s.url + p, { method: 'HEAD' }).then((res) => {
+        assert.equal(res.status, 200, p);
+        assert.equal(res.headers.get('content-security-policy'), value, `${p}: CSP missing or duplicated`);
+      });
+    };
+    const pageCsp = rules.find((r) => r.for === '/').values['Content-Security-Policy'];
+    for (const p of ['/', '/index.html', '/how-it-works', '/how-it-works.html', '/resources', '/resources.html']) await expectCsp(p, pageCsp);
+    await expectCsp('/js/cv-worker.js', rules.find((r) => r.for === '/js/cv-worker.js').values['Content-Security-Policy']);
+  } finally {
+    await s.close();
+  }
+});
+
+test('the checker fails on a broken config: CSP on /* (overlaps the worker), duplicate page CSP, eval on a page', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hdr-'));
+  const bad = path.join(dir, 'netlify.toml');
+  fs.writeFileSync(bad, `[build]\n  publish = "public"\n[[headers]]\n  for = "/*"\n  [headers.values]\n    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval'"\n[[headers]]\n  for = "/"\n  [headers.values]\n    Content-Security-Policy = "default-src 'self'"\n[[headers]]\n  for = "/js/cv-worker.js"\n  [headers.values]\n    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'"\n`);
+  const badRules = await loadRules(bad);
+  const problems = runConfigChecks({ rules: badRules, files: await publicFiles() }).flatMap((r) => r.problems).join('\n');
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.match(problems, /^\/js\/cv-worker\.js: content-security-policy set by 2 rules/im);
+  assert.match(problems, /^\/: content-security-policy set by 2 rules/im);
+  assert.match(problems, /^\/how-it-works: page CSP allows 'unsafe-eval'/im);
+  assert.match(problems, /^\/vendor\/probe-1\.0\.0\.js: CSP allows 'unsafe-eval'; only \/js\/cv-worker\.js may/im);
+  assert.ok(rulesFor(badRules, '/js/cv-worker.js').length >= 2);
 });
