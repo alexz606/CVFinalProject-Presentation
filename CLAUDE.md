@@ -8,22 +8,22 @@ A browser-only app that restores old photos. The user uploads a photo or takes o
 - Research: `docs/README.md` (index) and `docs/01`–`05`. Team design: `docs/expert-roster.md`.
 
 ## The team
-12 project subagents in `.claude/agents/`. Each one preloads its skills from `.claude/skills/<skill>/SKILL.md` through its `skills:` field (49 skills; each skill's `metadata` names its owner and the agents that share it). Each agent has a first name, a personality and a `model:` chosen for its job: see `docs/agent-brains.md`. Each agent has a first name, a personality and a `model:` chosen for its job: see `docs/agent-brains.md`. Each agent has a first name, a personality and a `model:` chosen for its job: see `docs/agent-brains.md`.
+12 project subagents in `.claude/agents/`. Each one preloads its skills from `.claude/skills/<skill>/SKILL.md` through its `skills:` field (49 skills; each skill's `metadata` names its owner and the agents that share it). Each agent has a first name, a personality and a `model:` chosen for its job: see `docs/agent-brains.md`.
 
 | Agent | Name, model | Role |
 |---|---|---|
-| `orchestrator` | **Juno**, opus | **Juno**, opus | **Juno**, opus | Tech lead: plans, runs experts in parallel, routes hand-offs, reviews, integrates, gates phases |
-| `meta-agent` | **Mira**, sonnet | **Mira**, sonnet | **Mira**, sonnet | Maintains the agents and skills themselves; retrospectives |
-| `opencv-js-expert` | **Iris**, opus | **Iris**, opus | **Iris**, opus | Restoration pipeline, contours/perspective, OpenCV.js API |
-| `webassembly-expert` | **Otto**, opus | **Otto**, opus | **Otto**, opus | opencv.js loading, worker runtime, Wasm memory, builds, profiling |
-| `indexeddb-expert` | **Archie**, sonnet | **Archie**, sonnet | **Archie**, sonnet | Scan library schema, migrations, transactions, quota, export |
-| `ui-designer-apple-liquid-glass` | **Sable**, sonnet | **Sable**, sonnet | **Sable**, sonnet | Liquid Glass visual language, design tokens |
-| `ux-designer-apple-hig` | **Wren**, sonnet | **Wren**, sonnet | **Wren**, sonnet | Flows, states, Apple HIG, accessibility, usability |
-| `frontend-engineer` | **Theo**, sonnet | **Theo**, sonnet | **Theo**, sonnet | Static HTML/CSS/JS app, input, camera, mobile, offline |
-| `qa-test-engineer` | **Quinn**, sonnet | **Quinn**, sonnet | **Quinn**, sonnet | Unit, e2e, failure-mode, image-quality, cross-browser tests |
-| `netlify-deploy-engineer` | **Dash**, haiku | **Dash**, haiku | **Dash**, haiku | Netlify deploys, `_headers`, CI |
-| `privacy-security-reviewer` | **Ward**, sonnet | **Ward**, sonnet | **Ward**, sonnet | CSP, privacy, licences |
-| `technical-writer` | **Paige**, sonnet | **Paige**, sonnet | **Paige**, sonnet | Docs, Help page, presentation |
+| `orchestrator` | **Juno**, opus | Tech lead: plans, runs experts in parallel, routes hand-offs, reviews, integrates, gates phases |
+| `meta-agent` | **Mira**, sonnet | Maintains the agents and skills themselves; retrospectives |
+| `opencv-js-expert` | **Iris**, opus | Restoration pipeline, contours/perspective, OpenCV.js API |
+| `webassembly-expert` | **Otto**, opus | opencv.js loading, worker runtime, Wasm memory, builds, profiling |
+| `indexeddb-expert` | **Archie**, sonnet | Scan library schema, migrations, transactions, quota, export |
+| `ui-designer-apple-liquid-glass` | **Sable**, sonnet | Liquid Glass visual language, design tokens |
+| `ux-designer-apple-hig` | **Wren**, sonnet | Flows, states, Apple HIG, accessibility, usability |
+| `frontend-engineer` | **Theo**, sonnet | Static HTML/CSS/JS app, input, camera, mobile, offline |
+| `qa-test-engineer` | **Quinn**, sonnet | Unit, e2e, failure-mode, image-quality, cross-browser tests |
+| `netlify-deploy-engineer` | **Dash**, haiku | Netlify deploys, `_headers`, CI |
+| `privacy-security-reviewer` | **Ward**, sonnet | CSP, privacy, licences |
+| `technical-writer` | **Paige**, sonnet | Docs, Help page, presentation |
 
 ## How the team works
 - **The orchestrator runs the experts in parallel.** It splits work into tasks with one owner each and launches every task whose dependencies are met **in the same message** (several Agent calls at once). It waits for the batch, then starts the next batch.

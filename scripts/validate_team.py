@@ -85,6 +85,8 @@ for name, fm in agents.items():
     if name == "orchestrator" and not has_agent: errors.append("orchestrator must have the Agent tool")
     if name != "orchestrator" and has_agent: errors.append(f"agent {name}: experts must not have the Agent tool")
 
+for line in open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8"):
+    if line.startswith("| `") and line.count("|") != 4: errors.append(f"CLAUDE.md team table: malformed row {line.strip()[:60]}")
 brains = {}
 for line in open(os.path.join(ROOT, "docs", "agent-brains.md"), encoding="utf-8"):
     m = re.match(r"\| `([\w-]+)` \| (\w+) \| (\w+) \|", line)
