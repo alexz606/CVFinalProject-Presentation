@@ -1,3 +1,7 @@
+Licence of FSRCNN_Tensorflow (https://github.com/Saafke/FSRCNN_Tensorflow), commit 6a4812c4ef1c4f5947d79beafa32a05a6eb4a94d.
+Applies to fsrcnn-x2-1.0.0.pb, which is derived from models/FSRCNN_x2.pb (modified: one attribute renamed, see /THIRD_PARTY_NOTICES.txt).
+The licence text below is unchanged from upstream.
+------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

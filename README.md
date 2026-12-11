@@ -1,9 +1,9 @@
 # Old Photo Restorer
 
-A browser-only app that restores old photos. Upload a photo (or take one with the webcam) and the app removes scratches and dust, reduces noise, sharpens, and enlarges it 2x with a small super-resolution neural network. Every restored photo is saved, with its original, in a library that survives a page refresh. Photos never leave your device.
+A browser-only app that restores old photos. Upload a photo (or take one with the webcam) and the app removes scratches and dust, reduces noise, sharpens, and enlarges it 2× with a small neural network. Every restored photo is saved, with its original, in a library that survives a page refresh. Photos never leave your device.
 
 - **OpenCV.js 4.12** (OpenCV compiled to WebAssembly) does the computer vision, only inside a **Web Worker**, so the page never freezes.
-- **FSRCNN** (a 39 KB pretrained network, Apache-2.0) runs through OpenCV's DNN module for real 2x super resolution; if it can't load, the app falls back to Lanczos and says so.
+- **FSRCNN** (a 39 KB pretrained network, Apache-2.0) runs through OpenCV's DNN module for a learned 2× enlargement (FSRCNN, a small neural network); if it can't load, the app falls back to Lanczos and says so.
 - **IndexedDB** stores the library: original and restored image as Blobs, with name and date.
 - **Netlify static site**: no server code, no Functions, no API keys, no third-party requests.
 
@@ -29,7 +29,14 @@ npm test             # both
 npm run evaluate     # re-score test_set/ and rewrite public/data/evaluation.json
 ```
 
-The e2e tests use the Playwright library with Chromium (`npm i -D playwright && npx playwright install chromium` if your machine has neither). Screenshots are saved to `docs/screenshots/`.
+`npm test` and `npm run test:e2e` need Playwright, which is **not** a devDependency. Run these once first:
+
+```bash
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+Screenshots are saved to `docs/screenshots/`. `npm run test:unit` needs neither.
 
 ## Deploy to Netlify
 
@@ -38,12 +45,12 @@ The site is the `public/` folder. `netlify.toml` sets `publish = "public"`, has 
 **Git-based (recommended)**
 1. Push this repository to GitHub.
 2. In Netlify: **Add new site > Import an existing project > GitHub**, pick the repository.
-3. Branch `main`; build command empty; publish directory `public` (read from `netlify.toml`). Deploy.
+3. Branch `main`; leave the build command blank (Netlify may pre-fill one: clear it); publish directory `public` (read from `netlify.toml`). Deploy.
 4. Every push to `main` deploys production; other branches and pull requests get deploy previews (separate origins, so their library starts empty).
 
-**Drag and drop**: in Netlify, **Add new site > Deploy manually** and drop the `public/` folder. (Headers come from `netlify.toml`, which is not part of a dropped folder; for drag-and-drop deploys, prefer the CLI below.)
+**Drag and drop (not for a real deploy)**: in Netlify, **Add new site > Deploy manually** and drop the `public/` folder. **Warning:** a dropped folder has no `netlify.toml`, so the site gets **no CSP and no caching headers**. Use Git or the CLI for a real deploy.
 
-**CLI**
+**CLI** (run it from the repository root: the CLI reads `netlify.toml` from there)
 ```bash
 npm i -g netlify-cli
 netlify login
@@ -52,6 +59,11 @@ netlify deploy --dir=public --prod   # production
 ```
 
 **After deploying, check the headers:**
+```bash
+npm run check:headers                                                        # config check: netlify.toml, no network
+node scripts/check-headers.mjs --url https://<your-site>.netlify.app         # live check against the deployed site
+```
+Manual alternative with curl:
 ```bash
 curl -sI https://<site>/ | grep -i content-security-policy                 # strict, no unsafe-eval
 curl -sI https://<site>/js/cv-worker.js | grep -i content-security-policy  # exactly one, with 'unsafe-eval'
@@ -79,11 +91,12 @@ public/                    the deployed site
   img/eval/                before / mask / after thumbnails of the two failures
 netlify.toml               publish folder and all headers
 test_set/                  20 test photos + labels.json (by-eye labels with reasons)
-scripts/                   serve, evaluate-test-set, make-samples, get-model, patch-tf-depthtospace
+scripts/                   serve, check-headers, evaluate-test-set, make-samples, get-model, patch-tf-depthtospace
 tests/unit, tests/e2e      node:test suites
+docs/README.md              the guide: the project's research notes (index)
 docs/contracts/            worker protocol, storage API, pipeline params, design tokens
 docs/build-log.md          who did what, hand-offs and reviews
-THIRD_PARTY_NOTICES.md     OpenCV and FSRCNN licences (FSRCNN file is modified; see notice)
+public/THIRD_PARTY_NOTICES.txt  asset/version/licence table, OpenCV and FSRCNN licences (FSRCNN file is modified; see notice)
 ```
 
 ## If the app gets stuck
@@ -92,4 +105,4 @@ Reload; close other tabs of the app; use **Reset app data** at the bottom of the
 
 ## Licences
 
-App code: MIT. OpenCV and the FSRCNN model: Apache-2.0, see `THIRD_PARTY_NOTICES.md`.
+App code: MIT. OpenCV and the FSRCNN model: Apache-2.0, see `public/THIRD_PARTY_NOTICES.txt`.

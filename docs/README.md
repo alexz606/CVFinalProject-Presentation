@@ -1,4 +1,6 @@
-# Old Photo Restorer: research docs (context for the agent team)
+# Old Photo Restorer: the guide, the project's research notes (index)
+
+This is "the guide": the research notes behind the project. The agent knowledge base is a different folder, [`../knowledge/README.md`](../knowledge/README.md).
 
 **Use case.** A 100 % in-browser computer-vision app. The user uploads a photo or takes one with the
 webcam. The app **removes scratches and noise**, **sharpens**, **enlarges** it ("super resolution"),
@@ -24,7 +26,7 @@ as a **static site**.
 
 ## The 12 decisions/facts every agent must know
 
-1. **Self-host `opencv.js` 4.13.0** as `/vendor/opencv-4.13.0.js`. The default build is a single
+1. **Self-host `opencv.js`** as a version-named file. **What ships: 4.12.0** as `/vendor/opencv-4.12.0.js`, taken from the npm build `@techstark/opencv-js@4.12.0-release.1`. (The research targeted 4.13.0, but the official file host is blocked in the build environment and the npm 4.12.0 build was verified instead.) The default build is a single
    ~11 MB file (Wasm base64-inlined; ~2.5 MB Brotli, ~3.5 MB gzip, measured on 4.12), single-threaded,
    no SIMD. So **no special COOP/COEP headers** are needed.
 2. **Readiness:** wait with the `cvReady()` helper (doc 01). **Never write a bare `await cv`**: on
@@ -68,12 +70,12 @@ as a **static site**.
 └───────────────────────────────▲───────────────────────────────┬──────────────────────────┘
                      {done, blob, stats} / {progress} / {error} │ {restore, bitmap, params}
 ┌───────────────────────────────┴──── cv-worker.js (classic worker) ───────────────────────┐
-│ importScripts('/vendor/opencv-4.13.0.js'); cv = await cvReady(cv); postMessage({ready})  │
+│ importScripts('/vendor/opencv-4.12.0.js'); cv = await cvReady(cv); postMessage({ready})  │
 │ OffscreenCanvas → matFromImageData → [crop/flatten] → scratch mask → inpaint → median+   │
 │ bilateral → (CLAHE) → unsharp mask → resize ×2/×4 → RGBA → convertToBlob(PNG) + thumb    │
 │ try/finally: delete every Mat                                                            │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
-   Netlify static hosting (HTTPS): /index.html /js/* /vendor/opencv-4.13.0.js (immutable) /_headers
+   Netlify static hosting (HTTPS): /index.html /js/* /vendor/opencv-4.12.0.js (immutable) /_headers
 ```
 
 ## How this research was done (and its limits)
@@ -97,4 +99,4 @@ as a **static site**.
   `@techstark/opencv-js`, built from the same whitelist as the official build): function availability,
   inpaint/resize timings, heap growth and ceiling, the thenable-`await` hang, error-pointer decoding,
   and RGBA rejection by inpaint/bilateralFilter. Re-check the few version-sensitive items (for example
-  whether `cv.HEAPU8` is exported) against the real 4.13.0 file once it is downloaded.
+  whether `cv.HEAPU8` is exported) against the file that ships (4.12.0; 4.13.0 was never downloaded).
