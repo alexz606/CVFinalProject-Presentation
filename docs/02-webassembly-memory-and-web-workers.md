@@ -67,7 +67,7 @@ Consequences for the app:
 - Because the heap never shrinks, the only way to return 1 GiB to the OS is to **terminate the
   worker** (`worker.terminate()`) and start a new one. Design for that (section 4).
 
-### Delete discipline (rules for the agents)
+**Delete discipline (rules for the agents)**
 
 ```js
 function restore(imageData, p) {

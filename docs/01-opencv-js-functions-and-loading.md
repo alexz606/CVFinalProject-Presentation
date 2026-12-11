@@ -27,7 +27,7 @@ site (see `04-netlify-deployment.md`). Do not hot-link docs.opencv.org at runtim
 party, it is not a CDN with a service-level agreement, and a version-pinned file we own can be cached
 forever.
 
-### What the default build contains (from `build_js.py` / `CMakeLists.txt`)
+**What the default build contains (from `build_js.py` / `CMakeLists.txt`)**
 
 | Setting | Default prebuilt value | What it means for us |
 |---|---|---|
@@ -181,7 +181,7 @@ All signatures are verbatim from the 4.13.0 JS tutorials.
 
 | Function | JS signature | Use in this app |
 |---|---|---|
-| `cv.imread` / `cv.imshow` | see above | load / preview |
+| `cv.imread` / `cv.imshow` | see section 4, "Image in / image out" | load / preview |
 | `cv.cvtColor` | `cv.cvtColor(src, dst, code, dstCn = 0)` | `COLOR_RGBA2RGB` (inpaint needs 1 or 3 channels), `COLOR_RGBA2GRAY`, `COLOR_RGB2Lab` (sharpen/CLAHE on L only), back to `RGBA` |
 | `cv.GaussianBlur` | `cv.GaussianBlur(src, dst, ksize, sigmaX, sigmaY = 0, borderType = cv.BORDER_DEFAULT)` | pre-blur before Canny; the blur half of an **unsharp mask** |
 | `cv.Canny` | `cv.Canny(image, edges, threshold1, threshold2, apertureSize = 3, L2gradient = false)` | edges of the photo inside a webcam shot (auto-crop) |
@@ -209,7 +209,7 @@ Other functions we need (all verified present ✅):
 | `cv.arcLength`, `cv.contourArea`, `cv.minAreaRect`, `cv.boundingRect` | see contour-features page | pick the largest 4-point contour; reject scratch candidates that are not long and thin |
 | `cv.split` / `cv.merge` | core | work on L of Lab, or per channel |
 
-### Not in the default opencv.js build ❌ (verified)
+**Not in the default opencv.js build ❌ (verified)**
 
 | Missing | Why it matters | Replacement |
 |---|---|---|

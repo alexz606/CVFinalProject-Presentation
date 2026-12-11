@@ -30,7 +30,7 @@ Legend: ★ = required by the project brief.
 | 11 | `privacy-security-reviewer` | — | Privacy & web-security reviewer | Guarantees photos never leave the device: Content-Security-Policy, `Permissions-Policy` for the camera, no third-party requests or secrets, safe file handling, and a clear privacy note for users. |
 | 12 | `technical-writer` | — | Docs & presentation writer | Writes the user Help page (including the DevTools reset recipe), the README, architecture notes and the final-project presentation and demo script. |
 
-### Who hands off to whom
+**Who hands off to whom**
 
 ```
 orchestrator ─┬─► ux-designer-apple-hig (Wren) ─► ui-designer-apple-liquid-glass (Sable) ─► frontend-engineer

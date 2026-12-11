@@ -1,0 +1,14 @@
+{
+  "name": "photo-restorer-knowledge-examples",
+  "private": true,
+  "type": "module",
+  "description": "Runnable worked examples for the agent knowledge folders. Run: node run-examples.mjs",
+  "scripts": {
+    "setup": "bash _tools/get-opencv.sh",
+    "test": "node run-examples.mjs"
+  },
+  "devDependencies": {
+    "@netlify/headers-parser": "10.1.1",
+    "yaml": "2.8.1"
+  }
+}

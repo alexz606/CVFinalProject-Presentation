@@ -38,6 +38,7 @@ A browser-only app that restores old photos. The user uploads a photo or takes o
 - Subagents run in the background by default. At least 20 can run at once.
 
 ## Rules for everyone
+- **Before you answer**, read every file in `knowledge/<agent-name>/` (sourced `docs/` and tested `examples/`) and prefer it over memory. `knowledge/README.md` indexes it; `node knowledge/run-examples.mjs` re-runs every example.
 - Never call `cv.*` on the main thread; never write a bare `await cv` (use `cvReady()`); delete every `cv.Mat` in `finally`.
 - Save each scan in one IndexedDB `readwrite` transaction; always handle `onversionchange` and `onblocked`.
 - `immutable` caching only for version-named files; opencv.js is self-hosted at `public/vendor/opencv-<version>.js`.

@@ -9,6 +9,7 @@ Checks (rules from the Claude Code subagent and skills docs):
 - each agent's skills == the skills whose metadata lists it as owner or shared-by
 - only the orchestrator has the Agent tool (experts hand off through the orchestrator)
 - the owner/shared-by of every skill matches the roster tables in docs/expert-roster.md
+- every agent has a "## Before you answer" section naming knowledge/<name>/, and that folder has docs/ and examples/
 Run: python3 scripts/validate_team.py   (needs PyYAML: pip install pyyaml)
 """
 import os, re, sys
@@ -53,6 +54,12 @@ for f in sorted(os.listdir(ag_root)):
     if not name or ":" in name or name.startswith("-"): errors.append(f"{p}: bad or missing name"); continue
     if not fm.get("description"): errors.append(f"{p}: missing description")
     agents[name] = fm
+    body = open(p, encoding="utf-8").read().split("\n---", 1)[1]
+    if not re.search(r"^## Before you answer$", body, re.M) or f"knowledge/{name}/" not in body:
+        errors.append(f"{p}: needs a '## Before you answer' section naming knowledge/{name}/")
+    for sub in ("docs", "examples"):
+        if not os.path.isdir(os.path.join(ROOT, "knowledge", name, sub)):
+            errors.append(f"agent {name}: knowledge/{name}/{sub}/ missing")
 
 for name, fm in agents.items():
     listed = fm.get("skills") or []
@@ -103,4 +110,4 @@ for rid in by_rid:
 
 if errors:
     print("\n".join("ERROR " + e for e in errors)); sys.exit(1)
-print(f"OK: {len(agents)} agents, {len(skills)} skills, roster consistent")
+print(f"OK: {len(agents)} agents, {len(skills)} skills, roster consistent, knowledge folders wired")

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Engine</title>
+<p id="status" role="status">Preparing the restoration engine…</p>
+<button id="retry" hidden>Try again</button>
+<script>
+const LOAD_TIMEOUT_MS = +(new URLSearchParams(location.search).get('timeout') ?? 30000);
+let worker, timer;
+function startEngine() {
+  document.getElementById('retry').hidden = true;
+  document.getElementById('status').textContent = 'Preparing the restoration engine…';
+  const w = worker = new Worker('engine-worker.js');
+  let settled = false;                                             // settle ONCE: terminate() can still fire onerror
+  const fail = (why) => {
+    if (settled) return; settled = true;
+    clearTimeout(timer); w.terminate();
+    document.getElementById('status').textContent = "The restoration engine couldn't start. Check your connection, then try again.";
+    document.getElementById('retry').hidden = false; window.lastFailure = why;
+  };
+  w.onerror = (e) => { e.preventDefault(); fail('error: ' + (e.message || 'script failed to load')); };
+  w.onmessage = (e) => { if (e.data.type === 'ready' && !settled) { settled = true; clearTimeout(timer); document.getElementById('status').textContent = 'Ready'; window.engineVersion = e.data.version; } };
+  timer = setTimeout(() => fail('timeout'), LOAD_TIMEOUT_MS);       // a hung download must not spin forever
+}
+document.getElementById('retry').onclick = startEngine;
+startEngine();
+</script>
+</html>

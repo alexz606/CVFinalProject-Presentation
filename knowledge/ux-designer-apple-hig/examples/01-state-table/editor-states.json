@@ -1,0 +1,23 @@
+{
+  "screen": "Editor (restore one photo)",
+  "initial": "empty",
+  "states": {
+    "empty":        { "trigger": "App opened, no photo chosen", "sees": "Drop zone: 'Drop an old photo here' + [Choose photo] [Take photo]", "actions": ["choose-file", "drop-file", "take-photo"], "next": ["decoding", "camera-preprompt"] },
+    "camera-preprompt": { "trigger": "Take photo pressed the first time", "sees": "Sheet: 'Take a photo of a print. The image stays on this device.' [Continue]", "actions": ["continue", "close-sheet"], "next": ["camera-live", "camera-denied", "empty"] },
+    "camera-live":  { "trigger": "Permission granted", "sees": "Live preview, [Capture] [Cancel]", "actions": ["capture", "cancel"], "next": ["decoding", "empty"] },
+    "camera-denied": { "trigger": "getUserMedia → NotAllowedError", "sees": "Inline: 'Camera access is off for this site…' [Upload photo]", "actions": ["choose-file"], "next": ["decoding"] },
+    "decoding":     { "trigger": "File/frame received", "sees": "Photo placeholder with a spinner (< 1 s typical)", "actions": ["cancel"], "next": ["ready", "decode-error", "empty"] },
+    "decode-error": { "trigger": "createImageBitmap rejects (HEIC, corrupt file)", "sees": "'This file can't be opened. Try a JPEG or PNG.' [Choose another]", "actions": ["choose-file"], "next": ["decoding"] },
+    "ready":        { "trigger": "Bitmap decoded", "sees": "Photo + parameter controls + prominent [Restore]", "actions": ["restore", "adjust-params", "choose-file"], "next": ["engine-loading", "processing", "decoding"] },
+    "engine-loading": { "trigger": "Restore pressed before opencv.js is ready", "sees": "Status: 'Preparing the restoration engine…' (determinate if possible) [Cancel]", "actions": ["cancel"], "next": ["processing", "engine-error", "ready"] },
+    "engine-error": { "trigger": "opencv.js failed to load or timed out", "sees": "'The restoration engine couldn't start.' [Try again] + Help link", "actions": ["retry", "open-help"], "next": ["engine-loading"] },
+    "processing":   { "trigger": "Worker running the pipeline", "sees": "Bar 'Step n of 4 · <stage>' + [Cancel]; photo stays visible", "actions": ["cancel"], "next": ["result", "stalled", "ready", "process-error"] },
+    "stalled":      { "trigger": "No progress message for 15 s", "sees": "'This is taking longer than usual.' [Keep waiting] [Cancel]", "actions": ["keep-waiting", "cancel"], "next": ["processing", "ready"] },
+    "process-error": { "trigger": "Worker error, timeout or out of memory", "sees": "'Restoring stopped: the photo may be too large.' [Try at smaller size] [Try again]", "actions": ["retry-smaller", "retry"], "next": ["processing"] },
+    "result":       { "trigger": "Worker returned the restored image", "sees": "Before/after compare slider + prominent [Save] + [Adjust]", "actions": ["save", "adjust-params", "compare"], "next": ["saving", "ready"] },
+    "saving":       { "trigger": "Save pressed", "sees": "Inline 'Saving…' on the Save button", "actions": [], "next": ["saved", "storage-full", "save-error"] },
+    "saved":        { "trigger": "IndexedDB transaction complete", "sees": "Toast 'Saved to Library' [View] (auto-hides after 4 s)", "actions": ["open-library", "choose-file"], "next": ["empty", "decoding"] },
+    "storage-full": { "trigger": "QuotaExceededError", "sees": "Sheet: 'Not enough storage' [Delete old scans] [Export library] [Cancel]", "actions": ["open-library", "export", "cancel"], "next": ["result"] },
+    "save-error":   { "trigger": "Other IndexedDB error or blocked upgrade", "sees": "'Couldn't save. Close other tabs of this app and try again.' [Try again]", "actions": ["retry"], "next": ["saving"] }
+  }
+}

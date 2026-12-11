@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Take photo</title>
+<style>
+  body { font: 17px/1.4 system-ui, sans-serif; margin: 24px; }
+  button { min-height: 44px; font: inherit; padding: 0 16px; }
+  video { width: 320px; background: #000; display: block; margin: 12px 0; }
+  [hidden] { display: none !important; }
+</style>
+<button id="take">Take photo</button> <label><input id="file" type="file" accept="image/*" hidden><button id="upload" type="button">Upload photo</button></label>
+<dialog id="preprompt" aria-labelledby="pp-title">
+  <h2 id="pp-title">Take a photo of a print</h2>
+  <p>The camera image stays on this device. Nothing is uploaded.</p>
+  <button id="continue" autofocus>Continue</button>   <!-- ONE button, not "Allow" (HIG) -->
+</dialog>
+<section id="live" hidden><video id="video" playsinline muted></video><button id="capture">Capture</button> <button id="cancel">Cancel</button></section>
+<p id="message" role="status" aria-live="polite"></p>
+<canvas id="shot" hidden></canvas>
+<script>
+const $ = (id) => document.getElementById(id);
+let stream = null; window.trackStates = () => stream ? stream.getTracks().map((t) => t.readyState) : [];
+window.lastTracks = [];
+const MESSAGES = {
+  NotAllowedError: 'Camera access is off for this site. You can turn it on in your browser\'s site settings, or upload a photo instead.',
+  NotFoundError: 'No camera was found. Upload a photo instead.',
+  NotReadableError: 'Your camera is being used by another app. Close it and try again.',
+};
+$('upload').onclick = () => $('file').click();
+$('take').onclick = () => {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { $('message').textContent = 'The camera needs a secure (https) connection.'; return; }
+  if (localStorage.getItem('camera-explained')) return openCamera();   // pre-prompt only the first time
+  $('preprompt').showModal();
+};
+$('continue').onclick = () => { $('preprompt').close(); localStorage.setItem('camera-explained', '1'); openCamera(); };
+async function openCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
+    window.lastTracks = stream.getTracks();
+    $('video').srcObject = stream; await $('video').play();
+    $('live').hidden = false; $('message').textContent = ''; $('capture').focus();
+  } catch (e) {
+    $('message').textContent = MESSAGES[e.name] ?? `The camera couldn't start (${e.name}). Upload a photo instead.`;
+    if (e.name === 'NotFoundError') $('take').hidden = true;
+    $('upload').focus();
+  }
+}
+function stopCamera() { stream?.getTracks().forEach((t) => t.stop()); $('video').srcObject = null; stream = null; $('live').hidden = true; }
+$('capture').onclick = async () => {
+  const bitmap = await createImageBitmap($('video'));                 // one frame
+  const c = $('shot'); c.width = bitmap.width; c.height = bitmap.height; c.getContext('2d').drawImage(bitmap, 0, 0);
+  window.captured = { w: bitmap.width, h: bitmap.height }; bitmap.close();
+  stopCamera(); $('message').textContent = 'Photo captured.'; $('take').focus();
+};
+$('cancel').onclick = () => { stopCamera(); $('take').focus(); };
+</script>
+</html>

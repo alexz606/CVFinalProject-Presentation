@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Round trip</title>
+<img id="result" alt="Restored photo">
+<script type="module">
+  const worker = new Worker('cv-worker.js');                 // classic worker
+  const pending = new Map(); let next = 1; let currentUrl = null;
+  window.engineReady = new Promise((r) => worker.addEventListener('message', (e) => e.data.type === 'ready' && r()));
+  worker.onmessage = (e) => { if (e.data.type === 'result') { pending.get(e.data.id)(e.data.blob); pending.delete(e.data.id); } };
+  window.restore = async (blobIn) => {
+    const bitmap = await createImageBitmap(blobIn);
+    const id = next++;
+    const done = new Promise((r) => pending.set(id, r));
+    worker.postMessage({ id, bitmap }, [bitmap]);           // transfer, don't copy
+    const blob = await done;
+    const img = document.getElementById('result');
+    const url = URL.createObjectURL(blob);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    if (currentUrl) URL.revokeObjectURL(currentUrl);         // release the previous result
+    currentUrl = url;
+    return { type: blob.type, size: blob.size, w: img.naturalWidth, h: img.naturalHeight, url, bitmapAfter: bitmap.width };
+  };
+</script>
+</html>

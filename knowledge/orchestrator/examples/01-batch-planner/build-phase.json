@@ -1,0 +1,18 @@
+[
+  { "id": "worker-protocol", "owner": "webassembly-expert", "files": ["docs/contracts/worker-protocol.md"] },
+  { "id": "storage-api", "owner": "indexeddb-expert", "files": ["docs/contracts/storage-api.md"] },
+  { "id": "design-tokens", "owner": "ui-designer-apple-liquid-glass", "files": ["docs/contracts/design-tokens.md"] },
+  { "id": "pipeline-params", "owner": "opencv-js-expert", "files": ["docs/contracts/pipeline-params.md"] },
+  { "id": "flows", "owner": "ux-designer-apple-hig", "files": ["docs/flows.md"] },
+  { "id": "worker-runtime", "owner": "webassembly-expert", "files": ["public/js/cv-worker.js"], "deps": ["worker-protocol"] },
+  { "id": "pipeline", "owner": "opencv-js-expert", "files": ["public/js/pipeline.js"], "deps": ["pipeline-params", "worker-protocol"] },
+  { "id": "scan-store", "owner": "indexeddb-expert", "files": ["public/js/scan-store.js"], "deps": ["storage-api"] },
+  { "id": "styles", "owner": "ui-designer-apple-liquid-glass", "files": ["public/css/tokens.css", "public/css/glass.css"], "deps": ["design-tokens"] },
+  { "id": "ui-shell", "owner": "frontend-engineer", "files": ["public/index.html", "public/js/app.js"], "deps": ["flows", "design-tokens"] },
+  { "id": "wire-worker", "owner": "frontend-engineer", "files": ["public/js/app.js"], "deps": ["ui-shell", "worker-runtime", "pipeline"] },
+  { "id": "wire-library", "owner": "frontend-engineer", "files": ["public/js/app.js", "public/js/library.js"], "deps": ["ui-shell", "scan-store"] },
+  { "id": "headers", "owner": "netlify-deploy-engineer", "files": ["public/_headers", "netlify.toml"], "deps": ["worker-runtime"] },
+  { "id": "unit-tests", "owner": "qa-test-engineer", "files": ["tests/unit/pipeline.test.mjs"], "deps": ["pipeline"] },
+  { "id": "e2e", "owner": "qa-test-engineer", "files": ["tests/e2e/library.test.mjs"], "deps": ["wire-worker", "wire-library"] },
+  { "id": "csp-review", "owner": "privacy-security-reviewer", "files": ["docs/reviews/csp.md"], "deps": ["headers", "wire-worker"] }
+]

@@ -1,0 +1,7 @@
+/*
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'self'
+/js/cv-worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval'
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -127,7 +127,7 @@ The same thing in `netlify.toml` form (both formats are parsed by Netlify's head
 **Never** put `immutable` on `index.html`, `main.js`, or `cv-worker.js` unless they are also content-hashed
 by a bundler. Otherwise users get stuck on an old app version (doc 05, "stale cache").
 
-### Optional: offline support
+**Optional: offline support**
 
 A small service worker can pre-cache `index.html`, the JS, and `/vendor/opencv-4.13.0.js` in the Cache API,
 so the restorer works offline after the first visit. Since the library is already in IndexedDB, the app

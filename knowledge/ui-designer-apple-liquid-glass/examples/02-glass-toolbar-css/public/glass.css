@@ -1,0 +1,14 @@
+/* Regular Liquid Glass for the CONTROLS layer only (HIG: never in the content layer). */
+.glass {
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  border: 0.5px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--surface-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
