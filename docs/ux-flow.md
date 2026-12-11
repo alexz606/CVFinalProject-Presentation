@@ -1,32 +1,67 @@
 # UX flow and states (Restore screen)
 
-One screen, top to bottom: engine status, photo area, settings, result, library. The states follow Apple HIG feedback rules: always say what is happening, offer Cancel for long work, and never block the page. `body[data-engine]` and `body[data-view]` hold the state; `public/js/main.js` implements it and `tests/e2e/app.test.mjs` exercises it.
+One screen, top to bottom: engine status, photo area, settings, result, library. The states follow Apple HIG feedback rules: say what is happening, offer Cancel for long work, never block the page, and give every state a way out. `body[data-engine]` and `body[data-view]` hold the state; `public/js/main.js` implements it and `tests/e2e/app.test.mjs` exercises it.
+
+## Decisions
+| Decision | Reason |
+|---|---|
+| **No Gentle / Standard / Heavy presets in v1.** Deliberate deferral. | Keeps v1 small: presets need their own parameter table, copy, tests and a "which one am I on?" state. Four plain controls are already few enough to scan. Revisit after real usability sessions. |
+| Four individual controls: Remove scratches and dust, Noise reduction, Sharpness (Soft / Medium / Strong), Enlarge 2×. | Plain words, no jargon, each maps to one row of `docs/contracts/pipeline-params.md`. |
+| Technical engine details (OpenCV version, model, size) sit behind a "Details" disclosure. | Progressive disclosure: the primary text stays plain; details are one click away. |
+| The before/after viewer is the slider. | One control, no separate widget to find. |
+
+## Conventions
+- **Live region**: `role=status` (polite) for progress and results; `role=alert` for errors and banners. "-" means nothing is announced.
+- **Focus**: moves only where listed. A state change must never leave focus on a hidden or disabled element.
+- **Way out**: every row names one. Esc closes dialogs.
 
 ## Engine states (`data-engine`)
-| State | Trigger | User sees | Actions |
-|---|---|---|---|
-| `loading` | page opened | pulsing dot, "Loading OpenCV… (about 11 MB the first time, then cached)"; Restore still usable and waits | none |
-| `ready` | worker posted `ready` | green dot, "Ready · OpenCV 4.12.0 · FSRCNN super resolution loaded" (or says Lanczos if the model failed) | none |
-| `error` | load error or 60 s timeout | red dot, "The restoration engine couldn't start… Check your connection, then try again." | Try again |
-| `restarting` | Cancel or job timeout replaced the worker | same as loading | none |
+| State | Trigger | User sees | Live-region text | Focus | Way out |
+|---|---|---|---|---|---|
+| `loading` | page opened | pulsing dot, "Preparing the photo engine… (about 11 MB the first time, then cached)"; Restore usable and waits | "Preparing the photo engine" | unchanged | Cancel (works during loading; stops the load, then `restarting` rules apply) or wait |
+| `ready` | worker posted `ready` | green dot, "Ready". Under **Details**: "OpenCV 4.12.0, FSRCNN super resolution loaded" (or Lanczos if the model failed) | "Ready" | unchanged | none needed |
+| `error` | load error or 60 s timeout | red dot, "The photo engine couldn't start. Check your connection, then try again." | same text (alert) | Try again | Try again |
+| `restarting` | Cancel or job timeout replaced the worker | same as `loading` | "Preparing the photo engine" | Restore (after Cancel) | Cancel or wait |
 
 ## View states (`data-view`)
-| State | Trigger | User sees | Actions |
-|---|---|---|---|
-| `empty` | first run, or "Choose another photo" | drop zone: "Drop an old photo here", privacy line | Choose photo, Take photo, try a sample |
-| `camera` | Take photo | live preview; permission errors shown inline | Capture, Cancel |
-| `ready` | photo decoded | photo, settings, prominent Restore | Restore, change settings, choose another |
-| `working` | Restore pressed | progress bar with the stage name ("Removing scratches…"), settings disabled, page stays usable | Cancel |
-| `done` | worker result | before/after compare slider, damage check, enlargement method named honestly, size, time; auto-saved toast "Saved to Library" | Download, compare, Restore again |
-| error (inline) | decode failure, worker error, save failure | red message saying what happened and what to do next | retry |
+| State | Trigger | User sees | Live-region text | Focus | Way out |
+|---|---|---|---|---|---|
+| `empty` | first run, or "Choose another photo" | drop zone "Drop an old photo here", privacy line | - | Choose photo | Choose photo, Take photo, sample |
+| `camera` | Take photo | live preview, Capture, Cancel | - | Capture | Cancel (stops the camera) |
+| `camera-denied` | permission refused | "Camera access is off. Allow it in your browser's site settings, or choose a photo instead." | same (alert) | Choose photo | Choose photo |
+| `camera-none` | no camera found or in use | "No camera found, or another app is using it. Choose a photo instead." | same (alert) | Choose photo | Choose photo |
+| `ready` | photo decoded | photo, four controls, one prominent Restore | "Photo added" | Restore | Choose another photo |
+| `working` | Restore pressed | stage name with percentage ("Removing scratches… 40%"); during Enlarge also per-tile progress ("Enlarging… tile 3 of 12, 65%"); controls disabled; page stays usable | stage, percentage and tile text, updated at most once per stage or tile | **Cancel** (set when work starts) | Cancel |
+| `cancelled` | Cancel pressed | "Stopped. Your original photo is untouched." Controls back; engine may show `restarting` | "Stopped" | **Restore** | Restore again, choose another |
+| `done` | worker result | before/after viewer, damage check, enlargement method named honestly, size, time; toast "Saved to Library" with a **View** link; **Download** primary | "Restored. Drag the photo to compare." | **Download** | Download, compare, Restore again, View |
+| `error` (inline) | decode failure, worker error, timeout | plain cause and next step, e.g. "This file isn't a photo we can open. Try a JPEG or PNG." | same (alert) | **Restore** (or Choose photo if the file is unreadable) | Restore again, choose another |
+
+## Compare viewer (`done`)
+The viewer is itself `role=slider`, with no separate handle control.
+
+| Input | Result |
+|---|---|
+| Drag (pointer, touch) | moves the divider |
+| Left / Right arrow | moves 5% |
+| PageUp / PageDown | moves 25% |
+| Home / End | 0% (original) / 100% (restored) |
+
+`aria-valuemin=0`, `aria-valuemax=100`, `aria-valuetext` "N% restored". Alt text: "Original" and "Restored photo: <name>".
+
+## Toast
+"Saved to Library" with a **View** link (opens the library entry). Not otherwise interactive: no dismiss button, no focus trap. It fades itself out and is announced by the `done` live region, not twice. With reduced motion it simply appears and disappears.
 
 ## Library and data states
-| State | User sees |
-|---|---|
-| empty library | "Restored photos are saved here automatically, and stay after you refresh the page." |
-| blocked upgrade | banner: "Close the other tabs of Old Photo Restorer to finish updating the library." |
-| updated in another tab | banner: "The library was updated or reset in another tab. Reload this tab…" + Reload |
-| Reset app data | confirmation dialog (destructive button), then deletes the database and reloads; if blocked: "Close the other tabs… to finish resetting." |
-| quota full | "Not enough storage to save this photo. Delete some photos from the Library, then try again." |
+| State | Trigger | User sees | Live-region text | Focus | Way out |
+|---|---|---|---|---|---|
+| empty library | no saved scans | "Restored photos are saved here automatically, and stay after you refresh the page." plus Choose photo | - | unchanged | Choose photo, Take photo |
+| delete confirm | Delete on a tile | dialog "Delete this photo? This can't be undone." Delete (destructive) and Cancel (default) | dialog title | Cancel | Cancel or Esc: dialog closes, focus back on that tile's Delete |
+| deleted | Delete confirmed | tile removed | "Photo deleted" | **next tile** (previous tile if last; Choose photo if library is now empty) | none needed |
+| blocked upgrade | another tab holds the old version | banner "Close the other tabs of Old Photo Restorer to finish updating the library." | same (alert) | unchanged | close other tabs; banner clears itself |
+| DB gone | another tab reset or upgraded the data | banner "The library changed in another tab. Reload this tab." with **Reload**; shown again on every storage action (save, delete, open, reset) until reloaded | same (alert) | Reload | Reload |
+| Reset app data | Reset pressed | dialog (destructive button), then deletes the database and reloads | dialog title | Cancel | Cancel or Esc |
+| reset blocked | another tab holds the database | "Close the other tabs of Old Photo Restorer to finish resetting." with **Cancel reset** | same (alert) | Cancel reset | Cancel reset (drops the pending request), or close the other tabs |
+| storage full | quota error on save | "Not enough storage to save. Download this photo now, or delete some photos from the Library." The restored photo stays in memory | same (alert) | Download | Download, or delete from the Library and save again |
 
-Accessibility: one `h1`, skip link, `role=status` live regions for engine and progress, `role=alert` for errors and banners, 44 px hit targets, visible focus rings, reduced-motion and reduced-transparency fallbacks, every control labelled.
+## Accessibility
+One `h1`, skip link, 44 px hit targets, visible focus rings, every control labelled, native `dialog` for confirmations. Reduced motion removes slide and fade animation; reduced transparency makes glass surfaces opaque. Progress text carries the percentage, so it is never conveyed by the bar alone.
