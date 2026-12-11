@@ -13,7 +13,7 @@
 2. Cases fall through, so a user on any old version climbs to the latest in one upgrade.
 3. Schema and data changes happen only inside `onupgradeneeded`, via `req.transaction.objectStore(...)`. No non-IDB `await` there.
 4. Add a fixture test per old version (create DB at version N, open with new code, assert data survives).
-5. Update this file in the same change. An older cached app opening a newer DB gets `VersionError` (see below).
+5. Update this file in the same change. An older cached app opening a newer DB gets `VersionError` (see [Errors](#errors)).
 
 ## Errors
 Every function returns a Promise and never throws synchronously. Errors are `DOMException`s; map on `e.name`:
@@ -35,7 +35,7 @@ Every function returns a Promise and never throws synchronously. Errors are `DOM
 | `listScans(db)` | `Promise<Scan[]>` | newest first, metadata + thumb only |
 | `getImage(db, scanId, kind)` | `Promise<Blob\|undefined>` | `kind` = `'original'\|'restored'` |
 | `deleteScan(db, id)` | `Promise<void>` | one transaction, removes the scan and both images |
-| `resetAppData({ db, name?, onBlocked, signal })` | `Promise<void>` | see below |
+| `resetAppData({ db, name?, onBlocked, signal })` | `Promise<void>` | see [resetAppData: closed handle and cancelling](#resetappdata-closed-handle-and-cancelling) |
 | `estimate()` | `Promise<{usage, quota}\|null>` | `navigator.storage.estimate()`; never rejects |
 | `persist()` | `Promise<boolean>` | `navigator.storage.persist()`; page only; never rejects. Call after the first saved scan. |
 
