@@ -34,15 +34,15 @@
         <thead><tr><th scope="col">Step</th><th scope="col">Technique</th><th scope="col">OpenCV functions</th></tr></thead>
         <tbody>
           <tr><td>1. Prepare</td><td>Convert RGBA to RGB and shrink very large photos to a 1200 px working size (area averaging).</td><td><code>cvtColor</code>, <code>resize(INTER_AREA)</code></td></tr>
-          <tr><td>2. Find damage</td><td><strong>Morphological black-hat and top-hat</strong> filters pick out small dark and bright marks. A mark only counts where its surroundings are flat (low <strong>Sobel gradient</strong>). <strong>Connected components</strong> are sorted into long, thin <em>scratches</em> and small, compact <em>specks</em>. A second pass uses a <strong>morphological opening with 12 rotated line elements</strong> to find thin scratches that cross detailed areas.</td><td><code>morphologyEx</code>, <code>Sobel</code>, <code>magnitude</code>, <code>connectedComponentsWithStats</code></td></tr>
+          <tr><td>2. Find damage</td><td><strong>Morphological black-hat and top-hat</strong> filters pick out small dark and bright marks. A mark only counts where its surroundings are flat (low <strong>Sobel gradient</strong>). <strong>Connected components</strong> are sorted into long, thin <em>scratches</em> and small, compact <em>specks</em>. A second pass uses a <strong>morphological opening with 12 rotated line elements</strong> to find thin scratches that cross detailed areas. Giant textured regions (a candidate blob covering more than 1% of the image) are detected and skipped, because no shape test can judge them.</td><td><code>morphologyEx</code>, <code>Sobel</code>, <code>magnitude</code>, <code>connectedComponentsWithStats</code></td></tr>
           <tr><td>3. Remove scratches and dust</td><td><strong>Inpainting</strong> (Telea's fast marching method) fills every marked pixel from its neighbours.</td><td><code>dilate</code>, <code>inpaint(INPAINT_TELEA)</code></td></tr>
           <tr><td>4. Reduce noise</td><td><strong>Bilateral filter</strong>: smooths film grain while keeping edges sharp.</td><td><code>bilateralFilter</code></td></tr>
           <tr><td>5. Sharpen</td><td><strong>Unsharp mask</strong>: adds back the difference between the photo and a Gaussian-blurred copy.</td><td><code>GaussianBlur</code>, <code>addWeighted</code></td></tr>
-          <tr><td>6. Enlarge 2&times;</td><td><strong>Super resolution with FSRCNN</strong>, a small convolutional neural network (about 39 KB) run by OpenCV's DNN module. Like OpenCV's own <code>dnn_superres</code>, it enlarges the brightness channel (Y of YCrCb); colour is enlarged bicubically. It runs in tiles to keep memory low. If the model can't load, the app uses <strong>Lanczos interpolation</strong> and says so: that is not super resolution.</td><td><code>readNetFromTensorflow</code>, <code>blobFromImage</code>, <code>Net.forward</code>, <code>resize(INTER_CUBIC / INTER_LANCZOS4)</code></td></tr>
+          <tr><td>6. Enlarge 2&times;</td><td><strong>Learned 2&times; enlargement with FSRCNN</strong>, a small convolutional neural network (about 39 KB) run by OpenCV's DNN module. Like OpenCV's own <code>dnn_superres</code>, it enlarges the brightness channel (Y of YCrCb); colour is enlarged bicubically. It runs in tiles to keep memory low. If the model can't load, or fails part-way through a job, the app uses <strong>Lanczos interpolation</strong> instead and says so: that is not super resolution.</td><td><code>readNetFromTensorflow</code>, <code>blobFromImage</code>, <code>Net.forward</code>, <code>resize(INTER_CUBIC / INTER_LANCZOS4)</code></td></tr>
         </tbody>
       </table>
       </div>
-      <p class="footnote">Measured, not assumed: on a real test photo shrunk to half size, FSRCNN gets closer to the original than Lanczos or bicubic enlargement (higher PSNR); the unit test <code>tests/unit/pipeline.test.mjs</code> checks this on every run. The prebuilt OpenCV.js has no <code>fastNlMeansDenoising</code> and no <code>dnn_superres</code>, which is why the app uses a bilateral filter and loads FSRCNN through <code>cv.dnn</code> directly.</p>
+      <p class="footnote">Measured, but only on downscaled photos: when a test photo is shrunk to half size and enlarged back, FSRCNN gets closer to the original than Lanczos or bicubic enlargement (higher PSNR). The unit test <code>tests/unit/pipeline.test.mjs</code> checks this on every run. We did not measure it on real old scans, which have no sharper original to compare with. The prebuilt OpenCV.js has no <code>fastNlMeansDenoising</code> and no <code>dnn_superres</code>, which is why the app uses a bilateral filter and loads FSRCNN through <code>cv.dnn</code> directly.</p>
     </section>
 
     <section class="card" aria-labelledby="t-score">
@@ -50,8 +50,8 @@
       <p>The test set is the 20 photos in the <a href="https://github.com/alexz606/CVFinalProject-Presentation/tree/main/test_set"><code>test_set</code> folder</a> of the project repository. They have no official labels, so we defined one yes/no question the app answers:</p>
       <p><strong id="eval-task">Does the photo show scratch, crease, crack or dust damage that the app should repair?</strong></p>
       <ul>
-        <li><strong>Ground truth:</strong> a person (the project's orchestrator agent) looked at every photo, whole and in full-resolution crops, and labelled it by eye <em>before</em> running the detector. The labels and a one-line reason for each are in <code>test_set/labels.json</code>.</li>
-        <li><strong>Prediction:</strong> the app's own damage detector (step 2 above), the exact shipped code and thresholds. It says "damaged" when it finds at least <span id="eval-rule">3.5</span> scratch marks per megapixel.</li>
+        <li><strong>Ground truth:</strong> an AI agent (the project's orchestrator), not an independent human, looked at every photo, whole and in full-resolution crops, and labelled it by eye <em>before</em> running the detector. A reviewer agent and the QA agent later corrected one label: <strong>Photo 11</strong> was changed from clean to damaged, because a 3&times; crop shows white hairs and dust marks on the wall. The labels, a one-line reason for each and the revision are in <code>test_set/labels.json</code>.</li>
+        <li><strong>Prediction:</strong> the app's own damage detector (step 2 above), the exact shipped code and thresholds. It says "damaged" when it finds at least <span id="eval-rule">3.5</span> scratch marks per megapixel. At these image sizes that rule is effectively a count: 1 mark is enough for some photos and 2 for most. The table below shows the raw counts.</li>
         <li><strong>Reproduce:</strong> <code>node scripts/evaluate-test-set.mjs</code> writes <a href="/data/evaluation.json"><code>evaluation.json</code></a>, which this page shows.</li>
       </ul>
 
@@ -72,14 +72,17 @@
         <div class="metric"><strong id="m-rec">–</strong>recall</div>
       </div>
       <p><strong>What this means:</strong> the detector finds most damaged photos (high recall) but also flags many clean ones (low precision), because straight, thin edges in a scene look like scratches to a filter. Its thresholds were tuned on these same 20 photos (the first version flagged all 20 as damaged), so this is not a held-out score and a new set of photos would likely score lower. Twenty photos is also a very small sample.</p>
+      <p id="eval-history" class="footnote"></p>
+      <p><strong>Fragile decisions.</strong> <span id="eval-fragile">Several</span> photos are decided by a single mark, or sit within 10% of the threshold. One mark more or less would flip them, so treat those results as coin tosses. <span id="eval-decoder"></span></p>
       <details>
-        <summary>Every photo, with its label and the detector's score</summary>
+        <summary>Every photo: label, prediction, raw mark counts and margin</summary>
         <div class="table-scroll">
         <table id="eval-rows">
-          <thead><tr><th scope="col">Photo</th><th scope="col">Label (by eye)</th><th scope="col">App</th><th scope="col">Scratches / MP</th><th scope="col">Result</th><th scope="col">Why we labelled it so</th></tr></thead>
+          <thead><tr><th scope="col">Photo</th><th scope="col">Label (by eye)</th><th scope="col">App says</th><th scope="col">Marks</th><th scope="col">Marks / MP</th><th scope="col">Margin to 3.5</th><th scope="col">Fragile</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
+        <p class="footnote">Marks are the scratch marks the detector counted. Margin is how far the marks per megapixel are above (+) or below (&minus;) the threshold. Fragile means one mark flips the decision, or the margin is under 10%.</p>
       </details>
     </section>
 
@@ -90,27 +93,28 @@
       <h3>False positive: <span>Photo 7</span> (a clean reading room)</h3>
       <div class="triptych">
         <figure><img src="/img/eval/photo-7-before.jpg" alt="Photo 7 before: a library reading room with tall windows, tables and a tiled floor" width="480" height="358" loading="lazy"><figcaption>Before</figcaption></figure>
-        <figure><img src="/img/eval/photo-7-mask.jpg" alt="Photo 7 with detected marks in red along window sills, ceiling beams and floor tiles" width="480" height="358" loading="lazy"><figcaption>What the detector marked</figcaption></figure>
+        <figure><img src="/img/eval/photo-7-mask.jpg" alt="Photo 7 with the repair mask in red along window sills, skylight beams and floor tiles" width="480" height="358" loading="lazy"><figcaption>The repair mask (not the decision)</figcaption></figure>
         <figure><img src="/img/eval/photo-7-after.jpg" alt="Photo 7 after restoring" width="480" height="358" loading="lazy"><figcaption>After</figcaption></figure>
       </div>
-      <p><strong>Why it fails:</strong> the photo is clean, but it is full of short, straight, high-contrast edges on plain backgrounds: window sills against a bright wall, ceiling beams, table edges and floor-tile joints. To a black-hat/top-hat filter these look exactly like thin scratches on a flat area, so the detector counts about 17 "scratches" per megapixel, far above the 3.5 threshold. The low resolution (486 px wide) makes real edges as thin as scratches. Telling them apart needs context (an edge that continues an object outline is not a scratch), which simple filters don't have.</p>
+      <p><strong>Why it fails:</strong> the photo is clean, but the detector counts 3 scratch marks (17 per megapixel, far above 3.5). Those 3 marks are a vertical edge at the left border and two floor-tile joints. The red window sills and skylight beams in the middle image are part of the <em>repair mask</em>, which is a separate, wider selection; it does not affect the decision. Short, straight, high-contrast edges on plain backgrounds look like thin scratches to a black-hat/top-hat filter. The low resolution (486 px wide) makes real edges as thin as scratches. Telling them apart needs context (an edge that continues an object outline is not a scratch), which simple filters don't have.</p>
 
       <h3>False negative: <span>The Lost Cyclist</span> (a creased print)</h3>
       <div class="triptych">
         <figure><img src="/img/eval/the-lost-cyclist-before.jpg" alt="The Lost Cyclist before: a street with two high-wheel bicycles; long white creases cross the trees" width="480" height="282" loading="lazy"><figcaption>Before</figcaption></figure>
-        <figure><img src="/img/eval/the-lost-cyclist-mask.jpg" alt="The Lost Cyclist with only scattered red marks; the long creases are only partly marked" width="480" height="282" loading="lazy"><figcaption>What the detector marked</figcaption></figure>
+        <figure><img src="/img/eval/the-lost-cyclist-mask.jpg" alt="The Lost Cyclist with only scattered red marks; the long creases are not marked" width="480" height="282" loading="lazy"><figcaption>The repair mask</figcaption></figure>
         <figure><img src="/img/eval/the-lost-cyclist-after.jpg" alt="The Lost Cyclist after restoring; the creases are still visible" width="480" height="282" loading="lazy"><figcaption>After</figcaption></figure>
       </div>
-      <p><strong>Why it fails:</strong> this is the most obviously damaged photo in the set, but its damage is the wrong <em>shape</em> for the detector. The creases are wide, soft bands rather than hair-thin lines, so they are wider than the 4 px a "scratch" may be, and larger than the filter's 15 px window. They also run across the dark, textured trees, which the detector skips because it only trusts marks on flat background. So it counts 0 scratches and says "not damaged". Inpainting is also the wrong tool for wide creases: it can only fill thin gaps convincingly. A learned damage segmentation model would handle both cases better.</p>
+      <p><strong>Why it fails:</strong> this is the most obviously damaged photo in the set, but the detector counts 0 scratch marks and says "not damaged". The cause is not the width of the creases. On this busy, grainy print the candidate map fuses into one blob that covers 58.5% of the frame. A blob that large is judged to be scene, not damage, so it is dropped, and the creases go with it.</p>
+      <p><strong>Why we don't just fix it:</strong> the pipeline has an optional split mode (<code>splitLevels</code> 5) that raises the threshold inside such blobs. It does flag this photo, but only because of the print border and a torn corner, not the creases, which stay fused with the trees. It also raises the false positives from 5 to 10 (the contract measured 6 to 11 under the original labels, before Photo 11 was relabelled), so it is off. Inpainting is also the wrong tool for wide creases: it can only fill thin gaps convincingly. A learned damage segmentation model would handle both cases better.</p>
     </section>
 
     <section class="card" aria-labelledby="t-limits">
       <h2 id="t-limits">Limits</h2>
       <ul>
         <li>Thin real lines (wires, spokes, window frames) can be mistaken for scratches and softened. Turn off "Remove scratches and dust" if that happens.</li>
-        <li>Wide creases, tears and missing corners are not repaired.</li>
-        <li>Photos larger than 1200 px are processed at 1200 px, then enlarged to 2400 px.</li>
-        <li>The first visit downloads about 11 MB (the OpenCV engine); after that it is cached.</li>
+        <li>Wide creases, tears and missing corners are not repaired. Giant textured regions are detected and skipped, so heavy damage on a busy picture can go unnoticed.</li>
+        <li>Photos larger than 1200 px are processed at 1200 px, so they lose detail, then enlarged to 2400 px.</li>
+        <li>The first visit downloads the OpenCV engine, a 10.87 MB file (uncompressed); after that it is cached.</li>
       </ul>
       <p>Sources for every tool and document the project relies on are on the <a href="/resources.html">Resources</a> page.</p>
     </section>

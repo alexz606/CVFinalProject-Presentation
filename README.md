@@ -3,11 +3,11 @@
 A browser-only app that restores old photos. Upload a photo (or take one with the webcam) and the app removes scratches and dust, reduces noise, sharpens, and enlarges it 2× with a small neural network. Every restored photo is saved, with its original, in a library that survives a page refresh. Photos never leave your device.
 
 - **OpenCV.js 4.12** (OpenCV compiled to WebAssembly) does the computer vision, only inside a **Web Worker**, so the page never freezes.
-- **FSRCNN** (a 39 KB pretrained network, Apache-2.0) runs through OpenCV's DNN module for a learned 2× enlargement (FSRCNN, a small neural network); if it can't load, the app falls back to Lanczos and says so.
+- **FSRCNN** (a 39 KB pretrained network, Apache-2.0) runs through OpenCV's DNN module for a learned 2× enlargement. If the model can't load or fails mid-job, the app falls back to Lanczos and says so.
 - **IndexedDB** stores the library: original and restored image as Blobs, with name and date.
 - **Netlify static site**: no server code, no Functions, no API keys, no third-party requests.
 
-Pages: **Restore** (`/`), **How it works** (`/how-it-works.html`: techniques, confusion table on the 20-photo `test_set/`, two failure cases), **Resources** (`/resources.html`: every link the project relies on).
+Pages: **Restore** (`/`), **How it works** (`/how-it-works.html`: techniques, confusion table and per-photo counts on the 20-photo `test_set/`, fragile decisions, two failure cases), **Resources** (`/resources.html`: every link the project relies on).
 
 ## Run locally
 
@@ -27,6 +27,7 @@ npm run test:unit    # pipeline, Mat-leak, super-resolution, headers, privacy, c
 npm run test:e2e     # headless Chromium: restore, persistence, reset, blocked upgrade, camera, cancel
 npm test             # both
 npm run evaluate     # re-score test_set/ and rewrite public/data/evaluation.json
+node scripts/evaluate-test-set.mjs --thumbs --browser   # also rebuild thumbnails and the browser-decoder check (needs Playwright)
 ```
 
 `npm test` and `npm run test:e2e` need Playwright, which is **not** a devDependency. Run these once first:
@@ -61,7 +62,7 @@ netlify deploy --dir=public --prod   # production
 **After deploying, check the headers:**
 ```bash
 npm run check:headers                                                        # config check: netlify.toml, no network
-node scripts/check-headers.mjs --url https://<your-site>.netlify.app         # live check against the deployed site
+npm run check:headers -- --url https://<your-site>.netlify.app             # live check against the deployed site
 ```
 Manual alternative with curl:
 ```bash
@@ -97,7 +98,21 @@ docs/README.md              the guide: the project's research notes (index)
 docs/contracts/            worker protocol, storage API, pipeline params, design tokens
 docs/build-log.md          who did what, hand-offs and reviews
 public/THIRD_PARTY_NOTICES.txt  asset/version/licence table, OpenCV and FSRCNN licences (FSRCNN file is modified; see notice)
+THIRD_PARTY_NOTICES.md     pointer to the file above
 ```
+
+## Results and limits
+
+On the 20-photo `test_set/` the damage detector scores TP 6, FP 5, FN 1, TN 8: accuracy 0.70, precision 0.545, recall 0.857, at a threshold of 3.5 marks per megapixel.
+
+- **Not a held-out score.** The thresholds were tuned on these same 20 photos.
+- **Labels are not independent.** An AI agent labelled the photos by eye. A reviewer agent and QA later corrected one label (Photo 11, now damaged); before that the table was TP 5, FP 6, FN 1, TN 8.
+- **Fragile decisions.** Photos 2, 3, 4, 14, 16 and 19 flip with a single mark or a margin under 10% (Photo 3: 0.3%). Node and Chromium decode JPEGs slightly differently: all 20 decisions match, but Photo 13 gives 3 marks in Node and 2 in Chromium.
+- **Giant textured regions are skipped.** On *The Lost Cyclist* one blob covers 58.5% of the frame and is dropped, so the app counts 0 marks (the false negative). The optional split mode catches it only via its border and a torn corner, and raises false positives from 5 to 10, so it is off.
+- The FSRCNN-beats-Lanczos PSNR claim was measured on downscaled photos, not real old scans.
+- Photos over 1200 px are processed at 1200 px, so they lose detail. The OpenCV.js file is 10.87 MB uncompressed.
+
+Per-photo counts and margins are on the **How it works** page and in `public/data/evaluation.json`.
 
 ## If the app gets stuck
 
