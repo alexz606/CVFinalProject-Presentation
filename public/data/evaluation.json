@@ -100,7 +100,7 @@
         },
         {
           "what": "splitLevels 0 is now an explicit default",
-          "why": "Giant components (more than 1 % of the image) are dropped, not split. Measured with splitLevels 5: TP 6 FP 11 FN 0 TN 3, i.e. more false alarms, so it stays off."
+          "why": "Giant components (more than 1 % of the image) are dropped, not split. Measured with splitLevels 5: old labels TP 6 FP 11 FN 0 TN 3; new labels (Photo 11 damaged) TP 7 FP 10 FN 0 TN 3 (accuracy 0.50, precision 0.412, recall 1.0; Photos 12, 14, 15, 18 and 20 go from TN to FP). More false alarms either way, so it stays off."
         }
       ]
     }

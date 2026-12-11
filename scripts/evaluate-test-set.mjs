@@ -52,7 +52,7 @@ export const HISTORY = [
     step: 'after-peer-review',
     changes: [
       { what: 'Photo 11 relabelled clean -> damaged', why: 'Iris (peer review), confirmed by Quinn on a 3x crop: about a dozen white curly hair/dust marks and specks on the wall. The detector had flagged it, so it was counted as a false positive only because our label was wrong.' },
-      { what: 'splitLevels 0 is now an explicit default', why: 'Giant components (more than 1 % of the image) are dropped, not split. Measured with splitLevels 5: TP 6 FP 11 FN 0 TN 3, i.e. more false alarms, so it stays off.' },
+      { what: 'splitLevels 0 is now an explicit default', why: 'Giant components (more than 1 % of the image) are dropped, not split. Measured with splitLevels 5: old labels TP 6 FP 11 FN 0 TN 3; new labels (Photo 11 damaged) TP 7 FP 10 FN 0 TN 3 (accuracy 0.50, precision 0.412, recall 1.0; Photos 12, 14, 15, 18 and 20 go from TN to FP). More false alarms either way, so it stays off.' },
     ],
   },
 ];
@@ -96,7 +96,7 @@ export async function evaluate({ dir = path.join(ROOT, 'test_set'), params = {},
 
 /** Decode with the BROWSER's decoder (createImageBitmap + canvas, as main.js does) in headless Chromium and score
  *  those pixels with the same Node code. Returns per-file { decisionMatches, ... } against `nodeRows`. */
-export async function browserDecoderCheck(nodeRows, files, { dir = path.join(ROOT, 'test_set'), port = 8210 } = {}) {
+export async function browserDecoderCheck(nodeRows, files, { dir = path.join(ROOT, 'test_set'), port = Number(process.env.EVAL_PORT ?? 8210) } = {}) {
   const { createRequire } = await import('node:module');
   const { chromium } = createRequire(import.meta.url)('playwright');
   const { startServer } = await import('./serve.mjs');
