@@ -64,7 +64,7 @@ test('new UI contract: Choose photo button, hidden file input, plain status text
 
 // BUG for frontend-engineer (Theo): index.html also gives #toast role=status aria-live=polite. ux-flow.md says the toast is
 // "announced by the done live region, not twice", and the brief says p#live is the single live region. todo = reported, not blocking.
-test('p#live is the only polite live region (the toast must not announce a second time)', { todo: 'BUG-1 #toast has role=status aria-live=polite (Theo)' }, async () => {
+test('p#live is the only polite live region (the toast must not announce a second time)', async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto(srv.url + '/');

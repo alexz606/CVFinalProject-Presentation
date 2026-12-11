@@ -24,6 +24,7 @@ const reloadBanner = (text) => banner(text, { action: { label: 'Reload', run: ()
 let toastTimer;
 function toast(text, { link } = {}) {
   const t = $('toast');
+  announce(text);   // the single live region (#live) speaks it; #toast is visual only
   t.replaceChildren(document.createTextNode(text));
   if (link) {
     const a = document.createElement('a');
@@ -34,7 +35,16 @@ function toast(text, { link } = {}) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, link ? 6000 : 4000);
 }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
-function announce(text) { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 30); }
+// One live region (#live). Messages are queued and each stays ~1.2 s so a quick follow-up (e.g. "Saved to Library") never overwrites the one before it.
+const announceQueue = []; let announcing = false;
+function announce(text) { announceQueue.push(text); if (!announcing) drainAnnounce(); }
+function drainAnnounce() {
+  const text = announceQueue.shift();
+  if (text === undefined) { announcing = false; return; }
+  announcing = true;
+  $('live').textContent = '';
+  setTimeout(() => { $('live').textContent = text; setTimeout(drainAnnounce, 1200); }, 30);
+}
 
 // ---------- storage guard: every library call goes through here ----------
 const RELOAD_TEXT = 'The Library was closed or reset in another tab. Reload this tab to keep using it.';
