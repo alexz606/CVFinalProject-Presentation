@@ -14,7 +14,7 @@ export function frontmatter(text) {
 const toolList = (t) => t == null ? null : (Array.isArray(t) ? t : String(t).split(',')).map((s) => s.trim()).filter(Boolean);
 
 /** @returns {string[]} problems (empty = OK) */
-export function lintTeam(root, { lead = 'orchestrator', knowledgeDir = null } = {}) {
+export function lintTeam(root, { lead = 'orchestrator', knowledgeDir = null, models = null } = {}) {
   const errs = [];
   const skills = new Map();
   const skRoot = join(root, '.claude', 'skills');
@@ -39,6 +39,9 @@ export function lintTeam(root, { lead = 'orchestrator', knowledgeDir = null } = 
     if (!name || !data.description) { errs.push(`agent ${f}: name and description are required`); continue; }
     if (name.includes(':') || name.length > 256) errs.push(`agent ${name}: name can't contain ':' (max 256 chars)`);
     descChars += String(data.description).length;
+    if (data.model !== undefined && !['opus', 'sonnet', 'haiku', 'fable', 'inherit'].includes(data.model) && !/^claude-/.test(data.model)) errs.push(`agent ${name}: unknown model "${data.model}"`);
+    if (models && !models.includes(data.model)) errs.push(`agent ${name}: team rule: model must be one of ${models.join(', ')}`);
+    if (models && !/^## Personality\n\nYour name is \*\*\w+\*\*/m.test(body)) errs.push(`agent ${name}: missing "## Personality" with a first name`);
     const tools = toolList(data.tools);
     if (tools === null) errs.push(`agent ${name}: no tools field, so it inherits every tool including Agent`);
     else if (name !== lead && tools.some((t) => t === 'Agent' || t.startsWith('Agent('))) errs.push(`agent ${name}: only ${lead} may have the Agent tool`);

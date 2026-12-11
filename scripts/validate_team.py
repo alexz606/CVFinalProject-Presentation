@@ -9,6 +9,8 @@ Checks (rules from the Claude Code subagent and skills docs):
 - each agent's skills == the skills whose metadata lists it as owner or shared-by
 - only the orchestrator has the Agent tool (experts hand off through the orchestrator)
 - the owner/shared-by of every skill matches the roster tables in docs/expert-roster.md
+- every agent has model: opus|sonnet|haiku and a "## Personality" section with its first name,
+  and docs/agent-brains.md lists the same agent, name and model
 - every agent has a "## Before you answer" section naming knowledge/<name>/, and that folder has docs/ and examples/
 Run: python3 scripts/validate_team.py   (needs PyYAML: pip install pyyaml)
 """
@@ -57,6 +59,11 @@ for f in sorted(os.listdir(ag_root)):
     body = open(p, encoding="utf-8").read().split("\n---", 1)[1]
     if not re.search(r"^## Before you answer$", body, re.M) or f"knowledge/{name}/" not in body:
         errors.append(f"{p}: needs a '## Before you answer' section naming knowledge/{name}/")
+    if fm.get("model") not in ("opus", "sonnet", "haiku"):
+        errors.append(f"agent {name}: model must be opus, sonnet or haiku (got {fm.get('model')!r})")
+    pm = re.search(r"^## Personality\n\nYour name is \*\*(\w+)\*\*", body, re.M)
+    if not pm: errors.append(f"agent {name}: needs a '## Personality' section starting 'Your name is **Name**'")
+    else: fm["_first_name"] = pm.group(1)
     for sub in ("docs", "examples"):
         if not os.path.isdir(os.path.join(ROOT, "knowledge", name, sub)):
             errors.append(f"agent {name}: knowledge/{name}/{sub}/ missing")
@@ -77,6 +84,17 @@ for name, fm in agents.items():
     has_agent = "Agent" in tools
     if name == "orchestrator" and not has_agent: errors.append("orchestrator must have the Agent tool")
     if name != "orchestrator" and has_agent: errors.append(f"agent {name}: experts must not have the Agent tool")
+
+brains = {}
+for line in open(os.path.join(ROOT, "docs", "agent-brains.md"), encoding="utf-8"):
+    m = re.match(r"\| `([\w-]+)` \| (\w+) \| (\w+) \|", line)
+    if m: brains[m.group(1)] = (m.group(2), m.group(3))
+if set(brains) != set(agents): errors.append(f"docs/agent-brains.md: agents {sorted(set(brains) ^ set(agents))} differ from .claude/agents")
+for name, fm in agents.items():
+    if name in brains and brains[name] != (fm.get("_first_name"), fm.get("model")):
+        errors.append(f"docs/agent-brains.md: {name} is {brains[name]}, agent file says {(fm.get('_first_name'), fm.get('model'))}")
+names = [fm.get("_first_name") for fm in agents.values()]
+if len(set(names)) != len(names): errors.append("two agents share a first name")
 
 for s, m in skills.items():
     md = m.get("metadata") or {}
@@ -110,4 +128,4 @@ for rid in by_rid:
 
 if errors:
     print("\n".join("ERROR " + e for e in errors)); sys.exit(1)
-print(f"OK: {len(agents)} agents, {len(skills)} skills, roster consistent, knowledge folders wired")
+print(f"OK: {len(agents)} agents, {len(skills)} skills, roster consistent, knowledge folders wired, models and names match docs/agent-brains.md")

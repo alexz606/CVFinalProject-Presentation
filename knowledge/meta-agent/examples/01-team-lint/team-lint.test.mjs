@@ -21,10 +21,11 @@ test('each documented mistake is caught', () => {
     'no HANDOFF block',
     'no tools field, so it inherits every tool', // sub-agents: "Inherits every tool … if omitted."
     'must point to knowledge/inherits/',
+    'unknown model "gpt-4"',            // sub-agents: sonnet, opus, haiku, fable, a full ID or inherit
   ]) assert.ok(errs.includes(want), `expected: ${want}\n--- got:\n${errs}`);
 });
 
-test('the real team in this repository passes', () => {
-  const errs = lintTeam(here('../../../../'), { knowledgeDir: here('../../../') });
+test('the real team passes, including models and personalities', () => {
+  const errs = lintTeam(here('../../../../'), { knowledgeDir: here('../../../'), models: ['opus', 'sonnet', 'haiku'] });
   assert.deepEqual(errs, []);
 });

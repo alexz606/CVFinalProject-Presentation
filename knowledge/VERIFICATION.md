@@ -7,7 +7,7 @@ Node v22.23.5; opencv.js: knowledge/.cache/opencv.js; Chromium via preinstalled 
 
 | Example | Result | Time |
 |---|---|---|
-| `frontend-engineer/examples/01-image-input/image-input.test.mjs` | pass | 2.8 s |
+| `frontend-engineer/examples/01-image-input/image-input.test.mjs` | pass | 3.3 s |
 | `frontend-engineer/examples/02-worker-image-roundtrip/roundtrip.test.mjs` | pass | 0.8 s |
 | `frontend-engineer/examples/03-module-mime-check/module-mime.test.mjs` | pass | 1.9 s |
 | `indexeddb-expert/examples/01-schema-migration-and-blobs/migration-and-blobs.test.mjs` | pass | 0.6 s |
@@ -22,11 +22,11 @@ Node v22.23.5; opencv.js: knowledge/.cache/opencv.js; Chromium via preinstalled 
 | `opencv-js-expert/examples/03-adaptive-vs-global-threshold/threshold.test.mjs` | pass | 0.3 s |
 | `orchestrator/examples/01-batch-planner/plan-batches.test.mjs` | pass | 0.1 s |
 | `orchestrator/examples/02-handoff-router/handoff.test.mjs` | pass | 0.1 s |
-| `privacy-security-reviewer/examples/01-csp-page-and-worker/csp.test.mjs` | pass | 1.4 s |
-| `privacy-security-reviewer/examples/02-egress-audit/egress.test.mjs` | pass | 3.0 s |
+| `privacy-security-reviewer/examples/01-csp-page-and-worker/csp.test.mjs` | pass | 1.5 s |
+| `privacy-security-reviewer/examples/02-egress-audit/egress.test.mjs` | pass | 3.1 s |
 | `privacy-security-reviewer/examples/03-licence-notices/notices.test.mjs` | pass | 0.1 s |
 | `qa-test-engineer/examples/01-pipeline-unit-and-quality/pipeline.test.mjs` | pass | 0.6 s |
-| `qa-test-engineer/examples/02-e2e-library-persists/library-persists.test.mjs` | pass | 4.3 s |
+| `qa-test-engineer/examples/02-e2e-library-persists/library-persists.test.mjs` | pass | 3.4 s |
 | `qa-test-engineer/examples/03-engine-load-failure/engine-failure.test.mjs` | pass | 11.4 s |
 | `technical-writer/examples/01-docs-linter/lint.test.mjs` | pass | 0.1 s |
 | `technical-writer/examples/02-help-troubleshooting/help.test.mjs` | pass | 0.1 s |
@@ -35,7 +35,7 @@ Node v22.23.5; opencv.js: knowledge/.cache/opencv.js; Chromium via preinstalled 
 | `ui-designer-apple-liquid-glass/examples/02-glass-toolbar-css/glass-toolbar.test.mjs` | pass | 0.4 s |
 | `ux-designer-apple-hig/examples/01-state-table/state-table.test.mjs` | pass | 0.1 s |
 | `ux-designer-apple-hig/examples/02-progress-and-cancel/progress.test.mjs` | pass | 3.4 s |
-| `ux-designer-apple-hig/examples/03-camera-permission-flow/camera-flow.test.mjs` | pass | 1.7 s |
+| `ux-designer-apple-hig/examples/03-camera-permission-flow/camera-flow.test.mjs` | pass | 1.6 s |
 | `webassembly-expert/examples/01-module-memory-basics/tiny-wasm.test.mjs` | pass | 0.1 s |
 | `webassembly-expert/examples/02-streaming-and-mime/streaming-and-mime.test.mjs` | pass | 0.4 s |
 | `webassembly-expert/examples/03-worker-transfer-terminate/worker.test.mjs` | pass | 2.4 s |
@@ -68,7 +68,7 @@ Each test file's individual tests, as reported by the Node.js test runner (TAP).
 ### `meta-agent/examples/01-team-lint/team-lint.test.mjs`
 - ✅ a well-formed team passes
 - ✅ each documented mistake is caught
-- ✅ the real team in this repository passes
+- ✅ the real team passes, including models and personalities
 
 ### `meta-agent/examples/02-retrospective/check-retro.test.mjs`
 - ✅ the real retrospective is complete: owners exist and every proof is on disk

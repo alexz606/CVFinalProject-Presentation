@@ -2,6 +2,7 @@
 name: orchestrator
 description: Lead. Use for multi-step work.
 tools: Agent, Read
+model: opus
 skills: [demo-skill]
 ---
 Plan and route.

@@ -2,6 +2,7 @@
 name: demo-expert
 description: Expert. Use for demo work.
 tools: [Read, Edit]
+model: haiku
 skills: [demo-skill]
 ---
 Do the demo work.
