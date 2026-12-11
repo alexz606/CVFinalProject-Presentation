@@ -27,6 +27,11 @@
     maxScratchWidth: 4,       // ... and at most this wide on average (area / length)
     speckMinArea: 4,          // a speck is a compact blob of 4 .. 150 px
     speckMaxArea: 150,
+    maxComponentFraction: 0.01, // a defect covers < 1 % of the image; bigger candidate components are "giant"
+    splitLevels: 0,           // giant components: how many times to raise the threshold inside them and re-label
+                              // (0 = drop giants, as v1 did implicitly; see the contract for the measured trade-off)
+    splitStep: 1.5,           // ... factor per level (12 -> 18 -> 27 -> 40 -> 61 -> 91 grey levels)
+    splitLineFraction: 0.5,   // ... a piece split out of a giant counts only if this share of it is line-shaped
     damagedScratchesPerMP: 3.5, // decision: "damaged" if scratches per megapixel (at detectSide) >= this
     repairLineLength: 21,     // repair mask: morphological opening with 12 rotated line elements this long
     repairLineThreshold: 20,  // ... and this much line response (grey levels)
@@ -41,13 +46,54 @@
 
   const DENOISE = { off: null, low: { d: 5, sc: 20, ss: 5 }, medium: { d: 7, sc: 35, ss: 7 }, high: { d: 9, sc: 60, ss: 9 } };
 
-  function withParams(p) {
-    const q = Object.assign({}, DEFAULTS, p || {});
-    if (![1, 2].includes(q.enlarge)) throw new RangeError('enlarge must be 1 or 2');
-    if (!(q.denoise in DENOISE)) throw new RangeError('denoise must be off|low|medium|high');
-    q.sharpen = Math.min(1.5, Math.max(0, Number(q.sharpen) || 0));
+  /** The only keys a page (the worker's `params`) may set. Everything else in DEFAULTS is tuned. */
+  const USER_KEYS = Object.freeze(['scratches', 'denoise', 'sharpen', 'enlarge']);
+  const RESOLVED = Symbol('resolvedParams');
+
+  /**
+   * Resolve parameters.
+   * - `user` (from the page) may only set USER_KEYS. They are validated and clamped; every other key is
+   *   IGNORED, so a page can never override the tuned internals.
+   * - `tuned` (Node tests and evaluation only; `restore`/`detectDamage` take it as `opts.tuned`) may
+   *   override any non-user key of DEFAULTS. Unknown keys or non-finite / negative values throw RangeError.
+   * Returns a frozen object. Passing a resolved object back in returns it unchanged (stages reuse it).
+   */
+  function withParams(user, tuned) {
+    const u = user || {};
+    if (u[RESOLVED]) return u;
+    const q = Object.assign({}, DEFAULTS);
+    if (tuned) {
+      for (const k of Object.keys(tuned)) {
+        if (!(k in DEFAULTS) || USER_KEYS.includes(k)) throw new RangeError(`unknown tuned param '${k}'`);
+        const v = Number(tuned[k]);
+        if (!Number.isFinite(v) || v < 0) throw new RangeError(`tuned param '${k}' must be a finite number >= 0`);
+        q[k] = v;
+      }
+    }
+    if (u.scratches !== undefined) q.scratches = u.scratches !== false && u.scratches !== 'false' && u.scratches !== 0;
+    if (u.denoise !== undefined) {
+      if (!Object.prototype.hasOwnProperty.call(DENOISE, u.denoise)) throw new RangeError('denoise must be off|low|medium|high');
+      q.denoise = u.denoise;
+    }
+    if (u.sharpen !== undefined) q.sharpen = Math.min(1.5, Math.max(0, Number(u.sharpen) || 0));
+    if (u.enlarge !== undefined) {
+      const e = Number(u.enlarge);
+      if (e !== 1 && e !== 2) throw new RangeError('enlarge must be 1 or 2');
+      q.enlarge = e;
+    }
+    q.detectKernel = Math.max(3, Math.round(q.detectKernel));
     if (q.detectKernel % 2 === 0) q.detectKernel += 1;
-    return q;
+    q.splitLevels = Math.round(q.splitLevels);
+    Object.defineProperty(q, RESOLVED, { value: true });   // non-enumerable: not in JSON, cannot come via postMessage
+    return Object.freeze(q);
+  }
+
+  /** Readable text for an OpenCV.js error (thrown as a number) or a JS error. */
+  function errText(cv, e) {
+    if (typeof e === 'number' && cv && typeof cv.exceptionFromPtr === 'function') {
+      try { return cv.exceptionFromPtr(e).msg; } catch (_) { /* fall through */ }
+    }
+    return String((e && e.message) || e);
   }
 
   /** RGBA (CV_8UC4) -> RGB (CV_8UC3). inpaint and bilateralFilter reject 4 channels. */
@@ -87,10 +133,12 @@
     return se;
   }
 
-  /** OR long, very thin line-shaped defects (any direction) into `mask` (in place). `soft` = blurred grey. */
-  function addRepairLines(cv, soft, mask, p) {
-    const best = cv.Mat.zeros(soft.rows, soft.cols, cv.CV_8UC1), opened = new cv.Mat(), bin = new cv.Mat();
-    const labels = new cv.Mat(), stats = new cv.Mat(), cents = new cv.Mat();
+  /**
+   * Pixel-level line evidence: a thin-structure response (7x7 top/black-hat of `soft`) opened with 12 rotated
+   * line elements, so only pixels lying on a straight run >= repairLineLength survive. Returns CV_8UC1 0/255.
+   */
+  function lineMapOf(cv, soft, p) {
+    const best = cv.Mat.zeros(soft.rows, soft.cols, cv.CV_8UC1), opened = new cv.Mat(), out = new cv.Mat();
     const k7 = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(7, 7)), bh = new cv.Mat(), th = new cv.Mat(), resp = new cv.Mat();
     try {
       cv.morphologyEx(soft, bh, cv.MORPH_BLACKHAT, k7);       // a small element: only thin structures respond
@@ -100,17 +148,25 @@
         const se = lineKernel(cv, p.repairLineLength, (Math.PI * a) / 12);
         try { cv.morphologyEx(resp, opened, cv.MORPH_OPEN, se); cv.max(best, opened, best); } finally { se.delete(); }
       }
-      cv.threshold(best, bin, p.repairLineThreshold, 255, cv.THRESH_BINARY);
-      const n = cv.connectedComponentsWithStats(bin, labels, stats, cents, 8, cv.CV_32S);
+      cv.threshold(best, out, p.repairLineThreshold, 255, cv.THRESH_BINARY);
+      return out;
+    } catch (e) { out.delete(); throw e; } finally { for (const x of [best, opened, k7, bh, th, resp]) x.delete(); }
+  }
+
+  /** OR the long, very thin components of `lineMap` into `mask` (in place). */
+  function addRepairLines(cv, lineMap, mask, p) {
+    const labels = new cv.Mat(), stats = new cv.Mat(), cents = new cv.Mat();
+    try {
+      const n = cv.connectedComponentsWithStats(lineMap, labels, stats, cents, 8, cv.CV_32S);
       const keep = new Uint8Array(n);
       for (let i = 1; i < n; i++) {
         const area = stats.intAt(i, cv.CC_STAT_AREA);
         const len = Math.max(stats.intAt(i, cv.CC_STAT_WIDTH), stats.intAt(i, cv.CC_STAT_HEIGHT));
         if (len >= p.repairMinLength && area / len <= p.repairMaxWidth) keep[i] = 1;
       }
-      const L = labels.data32S, M = mask.data;
+      const L = labels.data32S, M = mask.data;                 // views taken after the last allocation
       for (let i = 0; i < L.length; i++) if (keep[L[i]]) M[i] = 255;
-    } finally { for (const x of [best, opened, bin, labels, stats, cents, k7, bh, th, resp]) x.delete(); }
+    } finally { for (const x of [labels, stats, cents]) x.delete(); }
   }
 
   /**
@@ -118,32 +174,47 @@
    * 1. Shrink to `detectSide` so the thresholds mean the same thing on every input size.
    * 2. Black-hat (small DARK defects) and top-hat (small BRIGHT defects) of a lightly blurred copy,
    *    thresholded at `detectThreshold` grey levels.
-   * 3. Keep a connected component only if >= `flatFraction` of it lies on FLAT background
-   *    (gradient of a median+Gaussian smoothed copy < `flatGradient`), because real detail (text,
-   *    crowds, halftone dots) also lights up top-hat filters.
-   * 4. A kept component is a SCRATCH if it is long and thin (length >= minScratchLength,
+   * 3. Giant components: a defect covers less than `maxComponentFraction` of the image. On a busy or grainy
+   *    print the candidates percolate into one region (58 % of The Lost Cyclist), which no shape test can
+   *    judge. Such a component is split `splitLevels` times by raising the threshold by `splitStep` inside
+   *    it only and re-labelling (a walk down the component tree); a piece split out of it must also be
+   *    line-shaped (>= `splitLineFraction` on the line map), since thin texture fragments are not.
+   *    Whatever is still giant after the last level is scene, not damage, and is dropped (counted).
+   * 4. Keep a component only if >= `flatFraction` of it lies on FLAT background (gradient of a
+   *    median+Gaussian smoothed copy < `flatGradient`), because real detail also lights up top-hat filters.
+   * 5. A kept component is a SCRATCH if it is long and thin (length >= minScratchLength,
    *    area/length <= maxScratchWidth) and a SPECK if it is compact and small.
    * Decision: damaged if scratches per megapixel >= damagedScratchesPerMP.
-   * 5. The REPAIR mask is wider than the decision: specks on flat background plus every long, very thin
-   *    line found by a morphological opening with 12 rotated line elements (scratches also cross detail).
-   * @returns {{ mask: cv.Mat, scratchesPerMP: number, specksPerMP: number, damaged: boolean }}
+   * 6. The REPAIR mask is wider than the decision: the kept components plus every long, very thin line of
+   *    the line map (scratches also cross detail).
+   * @param {object} [params] user params (USER_KEYS) or an already-resolved params object
+   * @param {{tuned?: object}} [opts] tuned overrides (tests / evaluation only)
+   * @returns {{ mask: cv.Mat, scratchesPerMP: number, specksPerMP: number, damaged: boolean, scratches: number,
+   *   specks: number, giantFraction: number, splitComponents: number, droppedComponents: number }}
    *   mask is CV_8UC1 at the size of `rgb` (255 = defect to inpaint); the caller deletes it.
+   *   giantFraction = share of the detection image covered by giant components at the base threshold.
    */
-  function detectDamage(cv, rgb, params) {
-    const p = withParams(params);
-    const small = limitSize(cv, rgb, p.detectSide);
-    const gray = new cv.Mat(), soft = new cv.Mat(), black = new cv.Mat(), top = new cv.Mat(), resp = new cv.Mat(), cand = new cv.Mat();
-    const bg = new cv.Mat(), gx = new cv.Mat(), gy = new cv.Mat(), mag = new cv.Mat(), flat = new cv.Mat();
-    const labels = new cv.Mat(), stats = new cv.Mat(), cents = new cv.Mat(), keepMask = new cv.Mat();
-    const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(p.detectKernel, p.detectKernel));
+  function detectDamage(cv, rgb, params, opts) {
+    const p = withParams(params, opts && opts.tuned);
+    const mats = [];
+    const track = (m) => { mats.push(m); return m; };
     let mask = null;
     try {
+      const small = track(limitSize(cv, rgb, p.detectSide));
+      const R = small.rows, C = small.cols, N = R * C;
+      const gray = track(new cv.Mat()), soft = track(new cv.Mat()), black = track(new cv.Mat()), top = track(new cv.Mat());
+      const resp = track(new cv.Mat()), cand = track(new cv.Mat());
+      const bg = track(new cv.Mat()), gx = track(new cv.Mat()), gy = track(new cv.Mat()), mag = track(new cv.Mat()), flat = track(new cv.Mat());
+      const labels = track(new cv.Mat()), stats = track(new cv.Mat()), cents = track(new cv.Mat());
+      const keepMask = track(new cv.Mat(R, C, cv.CV_8UC1, new cv.Scalar(0)));
+      const giant = track(new cv.Mat(R, C, cv.CV_8UC1, new cv.Scalar(0)));
+      const kernel = track(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(p.detectKernel, p.detectKernel)));
+
       cv.cvtColor(small, gray, cv.COLOR_RGB2GRAY);
       cv.GaussianBlur(gray, soft, new cv.Size(0, 0), p.detectBlur, p.detectBlur, cv.BORDER_DEFAULT);
       cv.morphologyEx(soft, black, cv.MORPH_BLACKHAT, kernel);
       cv.morphologyEx(soft, top, cv.MORPH_TOPHAT, kernel);
       cv.max(black, top, resp);
-      cv.threshold(resp, cand, p.detectThreshold, 255, cv.THRESH_BINARY);
 
       cv.medianBlur(gray, bg, p.detectKernel);
       cv.GaussianBlur(bg, bg, new cv.Size(0, 0), 3, 3, cv.BORDER_DEFAULT);
@@ -152,34 +223,58 @@
       cv.magnitude(gx, gy, mag);
       cv.threshold(mag, flat, p.flatGradient, 255, cv.THRESH_BINARY_INV);
       flat.convertTo(flat, cv.CV_8U);
+      const lineMap = track(lineMapOf(cv, soft, p));
 
-      const n = cv.connectedComponentsWithStats(cand, labels, stats, cents, 8, cv.CV_32S);
-      const L = labels.data32S, F = flat.data, onFlat = new Float64Array(n);
-      for (let i = 0; i < L.length; i++) if (L[i] && F[i]) onFlat[L[i]]++;
-      const keep = new Uint8Array(n);
-      let scratches = 0, specks = 0;
-      for (let i = 1; i < n; i++) {
-        const area = stats.intAt(i, cv.CC_STAT_AREA);
-        const len = Math.max(stats.intAt(i, cv.CC_STAT_WIDTH), stats.intAt(i, cv.CC_STAT_HEIGHT));
-        if (onFlat[i] / area < p.flatFraction) continue;
-        if (len >= p.minScratchLength && area / len <= p.maxScratchWidth) { keep[i] = 1; scratches++; }
-        else if (area >= p.speckMinArea && area <= p.speckMaxArea && len <= 2 * Math.sqrt(area) + 2) { keep[i] = 1; specks++; }
+      const cap = Math.max(p.speckMaxArea, p.maxComponentFraction * N);
+      let t = p.detectThreshold, scratches = 0, specks = 0, giantPixels0 = 0, splitComponents = 0, droppedComponents = 0;
+      cv.threshold(resp, cand, t, 255, cv.THRESH_BINARY);
+      for (let level = 0; ; level++) {
+        const n = cv.connectedComponentsWithStats(cand, labels, stats, cents, 8, cv.CV_32S);
+        // Heap views are taken AFTER the last allocation of this level (heap growth detaches older views),
+        // and no cv call runs while they are in use.
+        const L = labels.data32S, S = stats.data32S, F = flat.data, LM = lineMap.data, K = keepMask.data, G = giant.data;
+        const onFlat = new Float64Array(n), onLine = new Float64Array(n);
+        for (let i = 0; i < N; i++) if (L[i]) { if (F[i]) onFlat[L[i]]++; if (LM[i]) onLine[L[i]]++; }
+        const cls = new Uint8Array(n);            // 0 drop, 1 keep (scratch or speck), 2 giant -> split further
+        let giants = 0;
+        for (let i = 1; i < n; i++) {
+          const area = S[i * 5 + cv.CC_STAT_AREA];
+          const len = Math.max(S[i * 5 + cv.CC_STAT_WIDTH], S[i * 5 + cv.CC_STAT_HEIGHT]);
+          if (area > cap) {
+            if (level === 0) giantPixels0 += area;
+            if (level < p.splitLevels) { cls[i] = 2; giants++; } else droppedComponents++;
+            continue;
+          }
+          if (onFlat[i] / area < p.flatFraction) continue;
+          const lineShaped = level === 0 || onLine[i] / area >= p.splitLineFraction;
+          if (lineShaped && len >= p.minScratchLength && area / len <= p.maxScratchWidth) { cls[i] = 1; scratches++; }
+          else if (level === 0 && area >= p.speckMinArea && area <= p.speckMaxArea && len <= 2 * Math.sqrt(area) + 2) { cls[i] = 1; specks++; }
+        }
+        for (let i = 0; i < N; i++) {
+          const c = cls[L[i]];
+          if (c === 1) K[i] = 255;
+          G[i] = c === 2 ? 255 : 0;
+        }
+        if (!giants) break;
+        splitComponents += giants;
+        t *= p.splitStep;
+        cv.threshold(resp, cand, t, 255, cv.THRESH_BINARY);
+        cv.bitwise_and(cand, giant, cand);        // re-label only inside the giant components
       }
-      keepMask.create(small.rows, small.cols, cv.CV_8UC1);
-      const K = keepMask.data;
-      for (let i = 0; i < L.length; i++) K[i] = keep[L[i]] ? 255 : 0;
-      addRepairLines(cv, soft, keepMask, p);
+
+      addRepairLines(cv, lineMap, keepMask, p);
       mask = new cv.Mat();
-      if (small.cols === rgb.cols && small.rows === rgb.rows) keepMask.copyTo(mask);
+      if (C === rgb.cols && R === rgb.rows) keepMask.copyTo(mask);
       else cv.resize(keepMask, mask, new cv.Size(rgb.cols, rgb.rows), 0, 0, cv.INTER_NEAREST);
-      const mp = (small.rows * small.cols) / 1e6;
+      const mp = N / 1e6;
       const scratchesPerMP = scratches / mp, specksPerMP = specks / mp;
-      return { mask, scratchesPerMP, specksPerMP, damaged: scratchesPerMP >= p.damagedScratchesPerMP };
+      return { mask, scratchesPerMP, specksPerMP, damaged: scratchesPerMP >= p.damagedScratchesPerMP,
+        scratches, specks, giantFraction: giantPixels0 / N, splitComponents, droppedComponents };
     } catch (e) {
       if (mask) mask.delete();
       throw e;
     } finally {
-      for (const x of [small, gray, soft, black, top, resp, cand, bg, gx, gy, mag, flat, labels, stats, cents, keepMask, kernel]) x.delete();
+      for (const x of mats) x.delete();
     }
   }
 
@@ -216,7 +311,7 @@
     } catch (e) { out.delete(); throw e; } finally { blur.delete(); }
   }
 
-  /** Classical enlargement (Lanczos-4). Used when no SR network is available. */
+  /** Classical enlargement (Lanczos-4). Used when no SR network is available or FSRCNN failed. */
   function enlargeLanczos(cv, rgb, scale) {
     const out = new cv.Mat();
     try {
@@ -230,17 +325,21 @@
    * Learned x2 super resolution with FSRCNN (cv.dnn). Like OpenCV's dnn_superres: the network
    * enlarges the luma (Y of YCrCb, float 0..1); chroma is enlarged bicubically. Runs in tiles so the
    * 56-channel activations stay small on the Wasm heap.
+   * @param {number} [tile] tile side in px (default 160)
+   * @param {(f: number) => void} [onRow] called after each tile row with the share done (0 < f <= 1)
    */
-  function superResolveFSRCNN(cv, net, rgb, tile) {
+  function superResolveFSRCNN(cv, net, rgb, tile, onRow) {
     const T = tile || 160, PAD = 8, S = 2;
-    const ycc = new cv.Mat(), chans = new cv.MatVector(), yF = new cv.Mat();
-    const big = new cv.Mat(), bigChans = new cv.MatVector(), ySR = new cv.Mat(rgb.rows * S, rgb.cols * S, cv.CV_32FC1);
-    const y8 = new cv.Mat(), out = new cv.Mat(), merged = new cv.Mat();
-    let yPlane = null, crPlane = null, cbPlane = null;
+    const mats = [];
+    const track = (m) => { mats.push(m); return m; };
+    let out = null;
     try {
+      const ycc = track(new cv.Mat()), chans = track(new cv.MatVector()), yF = track(new cv.Mat());
+      const big = track(new cv.Mat()), bigChans = track(new cv.MatVector()), y8 = track(new cv.Mat()), merged = track(new cv.Mat());
+      const ySR = track(new cv.Mat(rgb.rows * S, rgb.cols * S, cv.CV_32FC1));
       cv.cvtColor(rgb, ycc, cv.COLOR_RGB2YCrCb);
       cv.split(ycc, chans);
-      yPlane = chans.get(0);
+      const yPlane = track(chans.get(0));
       yPlane.convertTo(yF, cv.CV_32F, 1 / 255);
       for (let y0 = 0; y0 < rgb.rows; y0 += T) {
         for (let x0 = 0; x0 < rgb.cols; x0 += T) {
@@ -248,34 +347,35 @@
           const px0 = Math.max(0, x0 - PAD), py0 = Math.max(0, y0 - PAD);
           const px1 = Math.min(rgb.cols, x0 + w + PAD), py1 = Math.min(rgb.rows, y0 + h + PAD);
           const pw = px1 - px0, ph = py1 - py0;
-          const roi = yF.roi(new cv.Rect(px0, py0, pw, ph));
-          const blob = cv.blobFromImage(roi, 1.0, new cv.Size(pw, ph), new cv.Scalar(0), false, false);
-          let res = null, resMat = null, inner = null, dst = null;
+          let roi = null, blob = null, res = null, resMat = null, inner = null, dst = null;
           try {
+            roi = yF.roi(new cv.Rect(px0, py0, pw, ph));
+            blob = cv.blobFromImage(roi, 1.0, new cv.Size(pw, ph), new cv.Scalar(0), false, false);
             net.setInput(blob);
             res = net.forward();                                   // 1 x 1 x (ph*2) x (pw*2), float32
             resMat = new cv.Mat(ph * S, pw * S, cv.CV_32FC1);
-            resMat.data32F.set(res.data32F.subarray(0, ph * S * pw * S));
+            resMat.data32F.set(res.data32F.subarray(0, ph * S * pw * S));   // both views read after the allocation
             inner = resMat.roi(new cv.Rect((x0 - px0) * S, (y0 - py0) * S, w * S, h * S));
             dst = ySR.roi(new cv.Rect(x0 * S, y0 * S, w * S, h * S));
             inner.copyTo(dst);
           } finally {
-            roi.delete(); blob.delete();
-            if (res) res.delete(); if (resMat) resMat.delete(); if (inner) inner.delete(); if (dst) dst.delete();
+            for (const x of [roi, blob, res, resMat, inner, dst]) if (x) x.delete();
           }
         }
+        if (onRow) onRow(Math.min(1, (y0 + T) / rgb.rows));
       }
       ySR.convertTo(y8, cv.CV_8U, 255);                           // saturates to 0..255
       cv.resize(ycc, big, new cv.Size(rgb.cols * S, rgb.rows * S), 0, 0, cv.INTER_CUBIC);
       cv.split(big, bigChans);
-      crPlane = bigChans.get(1); cbPlane = bigChans.get(2);
-      const mv = new cv.MatVector();
-      try { mv.push_back(y8); mv.push_back(crPlane); mv.push_back(cbPlane); cv.merge(mv, merged); } finally { mv.delete(); }
+      const crPlane = track(bigChans.get(1)), cbPlane = track(bigChans.get(2));
+      const mv = track(new cv.MatVector());
+      mv.push_back(y8); mv.push_back(crPlane); mv.push_back(cbPlane);
+      cv.merge(mv, merged);
+      out = new cv.Mat();
       cv.cvtColor(merged, out, cv.COLOR_YCrCb2RGB);
       return out;
-    } catch (e) { out.delete(); throw e; } finally {
-      for (const x of [ycc, chans, yF, big, bigChans, ySR, y8, merged]) x.delete();
-      for (const x of [yPlane, crPlane, cbPlane]) if (x) x.delete();
+    } catch (e) { if (out) out.delete(); throw e; } finally {
+      for (const x of mats) x.delete();
     }
   }
 
@@ -289,15 +389,20 @@
 
   /**
    * The whole restore: RGBA in, RGBA out. Order: shrink to work size -> detect damage -> inpaint ->
-   * denoise -> sharpen -> enlarge. `net` is optional; without it enlargement is Lanczos and
-   * `enlargeMethod` says so honestly.
-   * @returns {{ rgba: cv.Mat, scratchesPerMP: number, specksPerMP: number, damaged: boolean, enlargeMethod: string, timings: object }}
+   * denoise -> sharpen -> enlarge.
+   * @param {object} [params] page params: only scratches, denoise, sharpen, enlarge are read (see withParams)
+   * @param {{net?: object, now?: () => number, onProgress?: (stage: string, fraction: number) => void,
+   *   tuned?: object}} [opts] `net` = FSRCNN (optional); `tuned` = overrides of tuned internals (tests/eval only)
+   * If FSRCNN throws, the stage falls back to Lanczos: enlargeMethod 'lanczos-x2' and `srError` set.
+   * @returns {{ rgba: cv.Mat, scratchesPerMP: number, specksPerMP: number, damaged: boolean, enlargeMethod: string,
+   *   srError: string|null, timings: object, params: object, width: number, height: number }}
    */
   function restore(cv, rgba, params, opts) {
-    const p = withParams(params);
-    const net = opts && opts.net;
-    const now = (opts && opts.now) || (() => Date.now());
-    const progress = (opts && opts.onProgress) || (() => {});
+    const o = opts || {};
+    const p = withParams(params, o.tuned);
+    const net = o.net;
+    const now = o.now || (() => Date.now());
+    const progress = o.onProgress || (() => {});
     const t = {}; let t0 = now();
     const lap = (k) => { const t1 = now(); t[k] = Math.round(t1 - t0); t0 = t1; };
     let rgb = null, work = null, det = null, a = null, b = null, c = null, d = null, out = null;
@@ -309,18 +414,28 @@
       lap('scratches'); progress('denoise', 0.45);
       b = denoise(cv, a, p.denoise); lap('denoise'); progress('sharpen', 0.6);
       c = sharpen(cv, b, p.sharpen, p.sharpenSigma); lap('sharpen'); progress('enlarge', 0.7);
-      let enlargeMethod = 'none';
-      if (p.enlarge === 2 && net) { d = superResolveFSRCNN(cv, net, c); enlargeMethod = 'fsrcnn-x2'; }
-      else if (p.enlarge === 2) { d = enlargeLanczos(cv, c, 2); enlargeMethod = 'lanczos-x2'; }
-      else d = copy(cv, c);
+      let enlargeMethod = 'none', srError = null;
+      if (p.enlarge === 2 && net) {
+        try {
+          d = superResolveFSRCNN(cv, net, c, 0, (f) => progress('enlarge', 0.7 + 0.28 * f));
+          enlargeMethod = 'fsrcnn-x2';
+        } catch (e) {
+          d = null;                                 // superResolveFSRCNN deleted its own Mats
+          srError = errText(cv, e);
+        }
+      }
+      if (p.enlarge === 2 && !d) { d = enlargeLanczos(cv, c, 2); enlargeMethod = 'lanczos-x2'; progress('enlarge', 0.98); }
+      else if (!d) d = copy(cv, c);
       lap('enlarge');
       out = toRGBA(cv, d);
-      return { rgba: out, scratchesPerMP: det.scratchesPerMP, specksPerMP: det.specksPerMP, damaged: det.damaged, enlargeMethod, timings: t, width: out.cols, height: out.rows };
+      return { rgba: out, scratchesPerMP: det.scratchesPerMP, specksPerMP: det.specksPerMP, damaged: det.damaged,
+        enlargeMethod, srError, timings: t, params: p, width: out.cols, height: out.rows };
     } catch (e) { if (out) out.delete(); throw e; } finally {
       for (const x of [rgb, work, a, b, c, d]) if (x) x.delete();
       if (det) det.mask.delete();
     }
   }
 
-  return { DEFAULTS, withParams, lineKernel, toRGB, toRGBA, limitSize, detectDamage, removeScratches, denoise, sharpen, enlargeLanczos, superResolveFSRCNN, loadFSRCNN, restore };
+  return { DEFAULTS, USER_KEYS, withParams, errText, lineKernel, toRGB, toRGBA, limitSize, detectDamage, removeScratches,
+    denoise, sharpen, enlargeLanczos, superResolveFSRCNN, loadFSRCNN, restore };
 });

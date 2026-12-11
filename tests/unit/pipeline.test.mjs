@@ -18,8 +18,30 @@ const psnr = (a, b) => {               // RGB(A) PSNR over the first 3 channels
 test('withParams validates and clamps', () => {
   assert.throws(() => P.withParams({ enlarge: 3 }), RangeError);
   assert.throws(() => P.withParams({ denoise: 'ultra' }), RangeError);
+  assert.throws(() => P.withParams({ denoise: 'constructor' }), RangeError);
   assert.equal(P.withParams({ sharpen: 9 }).sharpen, 1.5);
-  assert.equal(P.withParams({ detectKernel: 8 }).detectKernel, 9);
+  assert.equal(P.withParams({ sharpen: -2 }).sharpen, 0);
+  assert.equal(P.withParams({ enlarge: '1' }).enlarge, 1);
+  assert.equal(P.withParams({ scratches: false }).scratches, false);
+  assert.equal(P.withParams({}, { detectKernel: 8 }).detectKernel, 9);
+});
+
+test('page params cannot override tuned internals; tuned values only come through opts.tuned', async () => {
+  const q = P.withParams({ maxWorkSide: 99999, detectThreshold: 1, damagedScratchesPerMP: 0, __proto__x: 1 });
+  for (const k of ['maxWorkSide', 'detectThreshold', 'damagedScratchesPerMP']) assert.equal(q[k], P.DEFAULTS[k], k);
+  assert.ok(!('__proto__x' in q));
+  assert.equal(P.withParams({}, { detectThreshold: 20 }).detectThreshold, 20);
+  assert.throws(() => P.withParams({}, { nope: 1 }), RangeError);           // typo in a tuned key
+  assert.throws(() => P.withParams({}, { sharpen: 1 }), RangeError);        // user keys are not tuned
+  assert.throws(() => P.withParams({}, { maxWorkSide: NaN }), RangeError);
+  assert.equal(JSON.parse(JSON.stringify(q)).maxWorkSide, P.DEFAULTS.maxWorkSide, 'resolved params serialize');
+  const rgba = await readRGBA('public/samples/sample-portrait.jpg');
+  const a = P.restore(cv, rgba, { enlarge: 1, maxWorkSide: 64 }), b = P.restore(cv, rgba, { enlarge: 1 }, { tuned: { maxWorkSide: 64 } });
+  try {
+    assert.equal(Math.max(a.width, a.height), Math.min(P.DEFAULTS.maxWorkSide, Math.max(rgba.cols, rgba.rows)), 'page maxWorkSide ignored');
+    assert.equal(Math.max(b.width, b.height), 64, 'opts.tuned maxWorkSide applied');
+    assert.equal(b.params.maxWorkSide, 64);
+  } finally { for (const m of [rgba, a.rgba, b.rgba]) m.delete(); }
 });
 
 test('cvReady fixed Mat.clone() to a deep copy', () => {
@@ -83,11 +105,72 @@ test('restore names the enlargement honestly', async () => {
   } finally { for (const m of [rgba, a.rgba, b.rgba, c.rgba]) m.delete(); }
 });
 
-test('no Mat leaks: every handle the pipeline creates is deleted (3 full restores with FSRCNN)', async () => {
+// A net whose forward() throws: on the first tile, or after a few good tiles (mid-way through the stage).
+const throwingNet = (afterTiles) => {
+  let k = 0;
+  return { setInput: (b) => net.setInput(b), forward: () => { if (k++ >= afterTiles) throw new Error('stub forward failed'); return net.forward(); } };
+};
+const LEAK_CASES = [
+  ['FSRCNN', {}, () => net],
+  ['Lanczos (no net)', {}, () => null],
+  ['enlarge:1', { enlarge: 1 }, () => net],
+  ['scratches:false', { scratches: false }, () => net],
+  ["denoise:'off'", { denoise: 'off' }, () => null],
+  ['sharpen:0', { sharpen: 0 }, () => null],
+  ['net.forward throws on the first tile', {}, () => throwingNet(0)],
+  ['net.forward throws mid-stage', {}, () => throwingNet(3)],
+];
+
+for (const [name, params, getNet] of LEAK_CASES) {
+  test(`no Mat leaks: 3 full restores, ${name}`, async () => {
+    const rgba = await readRGBA('public/samples/sample-street.jpg');
+    leaks.reset();
+    for (let i = 0; i < 3; i++) P.restore(cv, rgba, params, { net: getNet() }).rgba.delete();
+    rgba.delete();
+    assert.equal(leaks.count(), 0);
+  });
+}
+
+test('if FSRCNN throws, enlarge falls back to Lanczos and says so (srError), identical to the no-net result', async () => {
+  const rgba = await readRGBA('public/samples/sample-portrait.jpg');
+  const results = [];
+  try {
+    for (const n of [throwingNet(0), throwingNet(3)]) results.push(P.restore(cv, rgba, {}, { net: n }));
+    const plain = P.restore(cv, rgba, {}); results.push(plain);
+    for (const r of results.slice(0, 2)) {
+      assert.equal(r.enlargeMethod, 'lanczos-x2');
+      assert.match(r.srError, /stub forward failed/);
+      assert.equal(r.width, rgba.cols * 2); assert.equal(r.height, rgba.rows * 2);
+      assert.ok(Buffer.from(r.rgba.data).equals(Buffer.from(plain.rgba.data)), 'fallback output = plain Lanczos output');
+    }
+    assert.equal(plain.srError, null);
+  } finally { rgba.delete(); for (const r of results) r.rgba.delete(); }
+});
+
+test('enlarge reports progress per tile row from 0.7 to 0.98, never going backwards', async () => {
   const rgba = await readRGBA('public/samples/sample-street.jpg');
+  const calls = [];
+  const r = P.restore(cv, rgba, {}, { net, onProgress: (stage, f) => calls.push([stage, f]) });
+  try {
+    const enl = calls.filter(([s]) => s === 'enlarge').map(([, f]) => f);
+    const rows = Math.ceil(Math.min(rgba.rows, Math.round(rgba.rows * Math.min(1, P.DEFAULTS.maxWorkSide / Math.max(rgba.cols, rgba.rows)))) / 160);
+    assert.equal(enl.length, 1 + rows, `enlarge calls ${enl}`);
+    assert.equal(enl[0], 0.7); assert.ok(Math.abs(enl.at(-1) - 0.98) < 1e-9, `last ${enl.at(-1)}`);
+    const all = calls.map(([, f]) => f);
+    for (let i = 1; i < all.length; i++) assert.ok(all[i] >= all[i - 1], `progress went backwards: ${all}`);
+  } finally { rgba.delete(); r.rgba.delete(); }
+});
+
+test('giant candidate components are handled explicitly (The Lost Cyclist: 58 % of the frame is one component)', async () => {
+  const rgba = await readRGBA('test_set/The Lost Cyclist.jpg'); const rgb = P.toRGB(cv, rgba);
   leaks.reset();
-  for (let i = 0; i < 3; i++) P.restore(cv, rgba, {}, { net }).rgba.delete();
-  rgba.delete();
+  const d0 = P.detectDamage(cv, rgb, {}), d5 = P.detectDamage(cv, rgb, {}, { tuned: { splitLevels: 5 } });
+  try {
+    assert.ok(d0.giantFraction > 0.5, `giantFraction ${d0.giantFraction}`);
+    assert.ok(d0.droppedComponents >= 1 && d0.splitComponents === 0);
+    assert.ok(d5.splitComponents >= 1 && d5.droppedComponents === 0, JSON.stringify(d5));
+    assert.ok(d5.scratches >= d0.scratches);
+  } finally { for (const m of [rgba, rgb, d0.mask, d5.mask]) m.delete(); }
   assert.equal(leaks.count(), 0);
 });
 
