@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Validate the agent team: .claude/agents, .claude/skills and docs/expert-roster.md agree.
+
+Checks (rules from the Claude Code subagent and skills docs):
+- every agent/skill file starts with '---' frontmatter that parses as YAML
+- agents have `name` (no ':', not starting with '-') and `description`
+- every name in an agent's `skills:` exists as .claude/skills/<name>/SKILL.md, max 32 per agent
+- no preloaded skill sets disable-model-invocation: true (it could not be preloaded)
+- each agent's skills == the skills whose metadata lists it as owner or shared-by
+- only the orchestrator has the Agent tool (experts hand off through the orchestrator)
+- the owner/shared-by of every skill matches the roster tables in docs/expert-roster.md
+Run: python3 scripts/validate_team.py   (needs PyYAML: pip install pyyaml)
+"""
+import os, re, sys
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+errors = []
+
+def frontmatter(path):
+    text = open(path, encoding="utf-8").read()
+    if not text.startswith("---\n"):
+        errors.append(f"{path}: frontmatter must start on line 1"); return {}
+    end = text.find("\n---", 4)
+    try:
+        return yaml.safe_load(text[4:end]) or {}
+    except yaml.YAMLError as e:
+        errors.append(f"{path}: YAML error {e}"); return {}
+
+# skills
+skills = {}
+sk_root = os.path.join(ROOT, ".claude", "skills")
+for d in sorted(os.listdir(sk_root)):
+    p = os.path.join(sk_root, d, "SKILL.md")
+    if not os.path.isfile(p):
+        errors.append(f"{sk_root}/{d}: missing SKILL.md"); continue
+    fm = frontmatter(p)
+    name = fm.get("name", d)
+    if name != d: errors.append(f"{p}: name '{name}' differs from folder '{d}'")
+    desc = fm.get("description", "")
+    if not desc: errors.append(f"{p}: missing description")
+    if len(desc + fm.get("when_to_use", "")) > 1536: errors.append(f"{p}: description over 1536 chars")
+    if re.search(r"[<>]", name): errors.append(f"{p}: name has < or >")
+    skills[name] = fm
+
+# agents
+agents = {}
+ag_root = os.path.join(ROOT, ".claude", "agents")
+for f in sorted(os.listdir(ag_root)):
+    if not f.endswith(".md"): continue
+    p = os.path.join(ag_root, f); fm = frontmatter(p)
+    name = fm.get("name")
+    if not name or ":" in name or name.startswith("-"): errors.append(f"{p}: bad or missing name"); continue
+    if not fm.get("description"): errors.append(f"{p}: missing description")
+    agents[name] = fm
+
+for name, fm in agents.items():
+    listed = fm.get("skills") or []
+    if len(listed) > 32: errors.append(f"agent {name}: {len(listed)} skills (max 32 preloaded)")
+    for s in listed:
+        if s not in skills: errors.append(f"agent {name}: skill '{s}' not found")
+        elif skills[s].get("disable-model-invocation") is True:
+            errors.append(f"agent {name}: skill '{s}' has disable-model-invocation and cannot be preloaded")
+    expected = sorted(s for s, m in skills.items()
+                      if (m.get("metadata") or {}).get("owner") == name
+                      or name in ((m.get("metadata") or {}).get("shared-by") or []))
+    if sorted(listed) != expected:
+        errors.append(f"agent {name}: skills {sorted(set(listed) ^ set(expected))} differ from skill metadata")
+    tools = [t.strip().split("(")[0] for t in str(fm.get("tools", "")).split(",")]
+    has_agent = "Agent" in tools
+    if name == "orchestrator" and not has_agent: errors.append("orchestrator must have the Agent tool")
+    if name != "orchestrator" and has_agent: errors.append(f"agent {name}: experts must not have the Agent tool")
+
+for s, m in skills.items():
+    md = m.get("metadata") or {}
+    for a in [md.get("owner")] + list(md.get("shared-by") or []):
+        if a not in agents: errors.append(f"skill {s}: unknown agent '{a}'")
+
+# roster tables: | A1 | Skill | owner | shared by |
+alias = {"orch": "orchestrator", "Sable": "ui-designer-apple-liquid-glass", "Wren": "ux-designer-apple-hig"}
+roster = open(os.path.join(ROOT, "docs", "expert-roster.md"), encoding="utf-8").read()
+by_rid = {(m.get("metadata") or {}).get("roster-id"): s for s, m in skills.items()}
+def agent_ids(cell):
+    out = []
+    for part in re.split(r",", cell):
+        part = re.sub(r"\(.*?\)", "", part).strip()
+        if part and part != "—": out.append(alias.get(part, part))
+    return out
+seen = set()
+for line in roster.splitlines():
+    m = re.match(r"\|\s*([A-I]\d)\s*\|[^|]*\|\s*([^|]+)\|\s*([^|]+)\|\s*$", line)
+    if not m: continue
+    rid, owner, sharers = m.group(1), agent_ids(m.group(2))[0], agent_ids(m.group(3))
+    seen.add(rid)
+    s = by_rid.get(rid)
+    if not s: errors.append(f"roster {rid}: no skill with roster-id {rid}"); continue
+    md = skills[s]["metadata"]
+    if md.get("owner") != owner: errors.append(f"roster {rid} ({s}): owner {owner} != {md.get('owner')}")
+    if sorted(sharers) != sorted(md.get("shared-by") or []):
+        errors.append(f"roster {rid} ({s}): shared-by {sorted(sharers)} != {sorted(md.get('shared-by') or [])}")
+for rid in by_rid:
+    if rid not in seen: errors.append(f"skill roster-id {rid} not in docs/expert-roster.md tables")
+
+if errors:
+    print("\n".join("ERROR " + e for e in errors)); sys.exit(1)
+print(f"OK: {len(agents)} agents, {len(skills)} skills, roster consistent")

@@ -230,3 +230,64 @@ before the build phase starts.
 | Test | qa-test-engineer | Wren (usability), privacy-security-reviewer, webassembly-expert (leaks) | Unit + e2e green, no heap growth across 20 runs, refresh-persistence proven, a11y AA |
 | Deploy | netlify-deploy-engineer | privacy-security-reviewer, technical-writer | `curl -I` header checks pass, Lighthouse targets met, Help page + presentation ready |
 | Continuous | meta-agent | orchestrator | Retrospective after each phase; agent definitions updated |
+
+
+## 6. Implementation in Claude Code
+
+Each agent is a project subagent in `.claude/agents/<agent-id>.md`. Each skill is a project skill in
+`.claude/skills/<skill-name>/SKILL.md`, whose `metadata` holds its roster id, owner and sharers. Every agent
+preloads the skills it owns or shares through its `skills:` field. Only the orchestrator has the `Agent`
+tool, so all hand-offs go through it (see `CLAUDE.md`). Run `python3 scripts/validate_team.py` to
+check that the files and the tables above agree.
+
+| Roster id | Skill folder |
+|---|---|
+| A1 | `project-planning` |
+| A2 | `agent-design` |
+| A3 | `code-review-integration` |
+| A4 | `git-github-workflow` |
+| A5 | `technical-docs-specs` |
+| B1 | `opencv-js-api-mats` |
+| B2 | `classical-photo-restoration` |
+| B3 | `contours-perspective-geometry` |
+| B4 | `opencv-js-build-gaps` |
+| B5 | `image-quality-evaluation` |
+| B6 | `explaining-cv-parameters` |
+| C1 | `opencv-js-loading-readiness` |
+| C2 | `wasm-memory-management` |
+| C3 | `web-worker-supervision` |
+| C4 | `image-transfer-plumbing` |
+| C5 | `custom-opencv-js-builds` |
+| C6 | `cross-origin-isolation` |
+| C7 | `performance-profiling` |
+| D1 | `indexeddb-schema-design` |
+| D2 | `indexeddb-migrations` |
+| D3 | `indexeddb-transactions` |
+| D4 | `indexeddb-multi-tab-safety` |
+| D5 | `storage-quota-persistence` |
+| D6 | `library-export-import` |
+| D7 | `devtools-application-panel` |
+| E1 | `liquid-glass-visual-language` |
+| E2 | `design-tokens` |
+| E3 | `icons-photo-layout` |
+| E4 | `apple-hig` |
+| E5 | `flows-and-states` |
+| E6 | `accessibility` |
+| E7 | `usability-review` |
+| F1 | `html-css-es-modules` |
+| F2 | `file-image-input` |
+| F3 | `webcam-capture` |
+| F4 | `responsive-mobile-browsers` |
+| F5 | `offline-service-worker` |
+| G1 | `node-unit-tests-opencv` |
+| G2 | `playwright-e2e-tests` |
+| G3 | `failure-mode-testing` |
+| G4 | `cross-browser-lighthouse` |
+| H1 | `netlify-static-deploys` |
+| H2 | `http-headers-caching` |
+| H3 | `github-actions-ci` |
+| H4 | `csp-permissions-policy` |
+| H5 | `privacy-by-design` |
+| H6 | `licensing-third-party-assets` |
+| I1 | `user-help-troubleshooting` |
+| I2 | `presentation-demo-script` |
