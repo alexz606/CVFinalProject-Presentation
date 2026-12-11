@@ -15,6 +15,7 @@ as a **static site**.
 | 3 | [03-indexeddb-storage.md](03-indexeddb-storage.md) | Storing scans (image Blobs), settings and history: schema, versions/migrations, transactions, durability, quotas, eviction, `persist()` |
 | 4 | [04-netlify-deployment.md](04-netlify-deployment.md) | Serving opencv.js/Wasm from Netlify: file size, MIME types, `_headers` caching, optional COOP/COEP, verification with curl |
 | 5 | [05-troubleshooting-hangs-and-devtools.md](05-troubleshooting-hangs-and-devtools.md) | Why the app can hang (stuck worker, blocked DB upgrade, memory) and how a user fixes it in Chrome DevTools (Application panel, IndexedDB, Storage, Clear site data) |
+| — | [expert-roster.md](expert-roster.md) | The 12-agent team (roles, one-line jobs, shared skills matrix) that will design, build, test and deploy the app |
 
 ## The 12 decisions/facts every agent must know
 
