@@ -16,6 +16,10 @@
     "maxScratchWidth": 4,
     "speckMinArea": 4,
     "speckMaxArea": 150,
+    "maxComponentFraction": 0.01,
+    "splitLevels": 0,
+    "splitStep": 1.5,
+    "splitLineFraction": 0.5,
     "damagedScratchesPerMP": 3.5,
     "repairLineLength": 21,
     "repairLineThreshold": 20,
@@ -28,16 +32,79 @@
     "enlarge": 2
   },
   "confusion": {
-    "TP": 5,
-    "FP": 6,
+    "TP": 6,
+    "FP": 5,
     "FN": 1,
     "TN": 8
   },
   "metrics": {
-    "accuracy": 0.65,
-    "precision": 0.455,
-    "recall": 0.833
+    "accuracy": 0.7,
+    "precision": 0.545,
+    "recall": 0.857
   },
+  "fragile": {
+    "rule": "fragile = margin to the 3.5 marks/MP threshold under 10 % (marginFragile), or one mark more/less flips a photo that has marks (oneMarkFragile)",
+    "files": [
+      "Photo 2.jpg",
+      "Photo 3.jpg",
+      "Photo 4.png",
+      "Photo 14.png",
+      "PHoto 16.jpg",
+      "Photo 19.jpeg"
+    ],
+    "marginUnder10Pct": [
+      "Photo 3.jpg",
+      "Photo 4.png",
+      "Photo 19.jpeg"
+    ],
+    "decidedByOneMark": [
+      "Photo 2.jpg",
+      "Photo 3.jpg",
+      "Photo 4.png",
+      "Photo 14.png",
+      "PHoto 16.jpg",
+      "Photo 19.jpeg"
+    ]
+  },
+  "labelRevisions": [
+    {
+      "file": "Photo 11.jpg",
+      "from": false,
+      "to": true,
+      "when": "after peer review (Iris), before the final evaluation run",
+      "why": "The first by-eye pass missed them. A 3x crop shows white curly hairs and dust specks on the wall, so it is a damaged print by our own definition (dust specks count)."
+    }
+  ],
+  "history": [
+    {
+      "step": "first-run",
+      "table": {
+        "TP": 5,
+        "FP": 6,
+        "FN": 1,
+        "TN": 8
+      },
+      "metrics": {
+        "accuracy": 0.65,
+        "precision": 0.455,
+        "recall": 0.833
+      },
+      "note": "Pre-review table: 20 labels as first written, pipeline before the review fixes."
+    },
+    {
+      "step": "after-peer-review",
+      "changes": [
+        {
+          "what": "Photo 11 relabelled clean -> damaged",
+          "why": "Iris (peer review), confirmed by Quinn on a 3x crop: about a dozen white curly hair/dust marks and specks on the wall. The detector had flagged it, so it was counted as a false positive only because our label was wrong."
+        },
+        {
+          "what": "splitLevels 0 is now an explicit default",
+          "why": "Giant components (more than 1 % of the image) are dropped, not split. Measured with splitLevels 5: TP 6 FP 11 FN 0 TN 3, i.e. more false alarms, so it stays off."
+        }
+      ]
+    }
+  ],
   "rows": [
     {
       "file": "Photo 2.jpg",
@@ -45,9 +112,21 @@
       "height": 645,
       "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 2,
+      "specks": 62,
       "scratchesPerMP": 4.96,
       "specksPerMP": 153.8,
-      "outcome": "TP",
+      "marksPerMP": 4.96,
+      "detectMegapixels": 0.4032,
+      "marksNeeded": 2,
+      "marginPct": 41.7,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.2424,
+      "droppedComponents": 1,
       "reason": "Dark specks and small spots in the plain sky of the stereo card."
     },
     {
@@ -56,9 +135,21 @@
       "height": 640,
       "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 1,
+      "specks": 350,
       "scratchesPerMP": 3.51,
       "specksPerMP": 1228.9,
-      "outcome": "TP",
+      "marksPerMP": 3.51,
+      "detectMegapixels": 0.2848,
+      "marksNeeded": 1,
+      "marginPct": 0.3,
+      "marksToFlip": 1,
+      "marginFragile": true,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.3426,
+      "droppedComponents": 1,
       "reason": "Long light scratch down the left side and emulsion marks on the glass negative."
     },
     {
@@ -67,9 +158,21 @@
       "height": 499,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 1,
+      "specks": 184,
       "scratchesPerMP": 3.21,
       "specksPerMP": 589.7,
-      "outcome": "TN",
+      "marksPerMP": 3.21,
+      "detectMegapixels": 0.312,
+      "marksNeeded": 2,
+      "marginPct": -8.4,
+      "marksToFlip": 1,
+      "marginFragile": true,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.305,
+      "droppedComponents": 1,
       "reason": "Faded sepia print, no clear scratches or specks in the image area."
     },
     {
@@ -78,9 +181,21 @@
       "height": 500,
       "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 2,
+      "specks": 166,
       "scratchesPerMP": 8,
       "specksPerMP": 664,
-      "outcome": "TP",
+      "marksPerMP": 8,
+      "detectMegapixels": 0.25,
+      "marksNeeded": 1,
+      "marginPct": 128.6,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.11,
+      "droppedComponents": 3,
       "reason": "White dust specks and scratches on the dark coat and chair."
     },
     {
@@ -89,9 +204,21 @@
       "height": 341,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 57,
       "scratchesPerMP": 0,
       "specksPerMP": 623.7,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.0914,
+      "marksNeeded": 1,
+      "marginPct": -100,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.7461,
+      "droppedComponents": 1,
       "reason": "Clean, low-resolution portrait."
     },
     {
@@ -100,9 +227,21 @@
       "height": 362,
       "actual": false,
       "predicted": true,
+      "outcome": "FP",
+      "scratches": 3,
+      "specks": 232,
       "scratchesPerMP": 17.05,
       "specksPerMP": 1318.7,
-      "outcome": "FP",
+      "marksPerMP": 17.05,
+      "detectMegapixels": 0.1759,
+      "marksNeeded": 1,
+      "marginPct": 387.2,
+      "marksToFlip": 3,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.3406,
+      "droppedComponents": 3,
       "reason": "Clean, low-resolution interior with JPEG blur."
     },
     {
@@ -111,9 +250,21 @@
       "height": 743,
       "actual": false,
       "predicted": true,
+      "outcome": "FP",
+      "scratches": 4,
+      "specks": 190,
       "scratchesPerMP": 8.62,
       "specksPerMP": 409.5,
-      "outcome": "FP",
+      "marksPerMP": 8.62,
+      "detectMegapixels": 0.464,
+      "marksNeeded": 2,
+      "marginPct": 146.3,
+      "marksToFlip": 3,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.3504,
+      "droppedComponents": 1,
       "reason": "Clean glass-negative scan; only the printed caption and catalogue number."
     },
     {
@@ -122,9 +273,21 @@
       "height": 464,
       "actual": false,
       "predicted": true,
+      "outcome": "FP",
+      "scratches": 3,
+      "specks": 97,
       "scratchesPerMP": 10.1,
       "specksPerMP": 326.6,
-      "outcome": "FP",
+      "marksPerMP": 10.1,
+      "detectMegapixels": 0.297,
+      "marksNeeded": 2,
+      "marginPct": 188.6,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.6194,
+      "droppedComponents": 1,
       "reason": "Clean glass-negative scan; hand-written caption only."
     },
     {
@@ -133,21 +296,52 @@
       "height": 533,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 207,
       "scratchesPerMP": 0,
       "specksPerMP": 622,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.3331,
+      "marksNeeded": 2,
+      "marginPct": -100,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.3353,
+      "droppedComponents": 1,
       "reason": "Stereo card with worn border; the photo area is clean (bright floor patches are part of the scene)."
     },
     {
       "file": "Photo 11.jpg",
       "width": 1024,
       "height": 970,
-      "actual": false,
+      "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 11,
+      "specks": 398,
       "scratchesPerMP": 18.14,
       "specksPerMP": 656.3,
-      "outcome": "FP",
-      "reason": "Clean print; uniform paper border, no visible scratches."
+      "marksPerMP": 18.14,
+      "detectMegapixels": 0.6064,
+      "marksNeeded": 3,
+      "marginPct": 418.3,
+      "marksToFlip": 9,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.1755,
+      "droppedComponents": 4,
+      "reason": "About a dozen white curly hair/dust marks and small specks on the plain plaster wall above the fireplace, visible in a 3x crop.",
+      "labelChangedAfterReview": {
+        "originalDamaged": false,
+        "originalReason": "Clean print; uniform paper border, no visible scratches.",
+        "reviewer": "Iris (opencv-js-expert), independent peer review",
+        "reviewerReason": "Viewed a 3x crop of the wall: about a dozen white curly hair/dust marks and specks. The first by-eye pass missed them.",
+        "confirmedBy": "Quinn (qa-test-engineer) viewed the same 3x crop of the wall (x 400-820, y 20-320) and agrees: white curly hairs and specks are plainly visible."
+      }
     },
     {
       "file": "Photo 12.jpg",
@@ -155,9 +349,21 @@
       "height": 751,
       "actual": false,
       "predicted": true,
+      "outcome": "FP",
+      "scratches": 3,
+      "specks": 315,
       "scratchesPerMP": 6.39,
       "specksPerMP": 670.8,
-      "outcome": "FP",
+      "marksPerMP": 6.39,
+      "detectMegapixels": 0.4696,
+      "marksNeeded": 2,
+      "marginPct": 82.5,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.2658,
+      "droppedComponents": 2,
       "reason": "Clean glass-negative scan with dark borders."
     },
     {
@@ -166,9 +372,21 @@
       "height": 1024,
       "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 3,
+      "specks": 346,
       "scratchesPerMP": 7.25,
       "specksPerMP": 836.6,
-      "outcome": "TP",
+      "marksPerMP": 7.25,
+      "detectMegapixels": 0.4136,
+      "marksNeeded": 2,
+      "marginPct": 107.2,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.318,
+      "droppedComponents": 3,
       "reason": "Many small foxing/dust specks over the plain studio background."
     },
     {
@@ -177,9 +395,21 @@
       "height": 500,
       "actual": false,
       "predicted": true,
+      "outcome": "FP",
+      "scratches": 1,
+      "specks": 115,
       "scratchesPerMP": 4,
       "specksPerMP": 460,
-      "outcome": "FP",
+      "marksPerMP": 4,
+      "detectMegapixels": 0.25,
+      "marksNeeded": 1,
+      "marginPct": 14.3,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.3619,
+      "droppedComponents": 1,
       "reason": "Clean, sharp street photo."
     },
     {
@@ -188,9 +418,21 @@
       "height": 473,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 104,
       "scratchesPerMP": 0,
       "specksPerMP": 366.5,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.2838,
+      "marksNeeded": 1,
+      "marginPct": -100,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.6073,
+      "droppedComponents": 1,
       "reason": "Clean, sharp street photo; only the photographer's stamp."
     },
     {
@@ -199,9 +441,21 @@
       "height": 608,
       "actual": true,
       "predicted": true,
+      "outcome": "TP",
+      "scratches": 2,
+      "specks": 334,
       "scratchesPerMP": 4.17,
       "specksPerMP": 695.8,
-      "outcome": "TP",
+      "marksPerMP": 4.17,
+      "detectMegapixels": 0.48,
+      "marksNeeded": 2,
+      "marginPct": 19,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.1783,
+      "droppedComponents": 1,
       "reason": "Dust specks and faint crease marks across the plain sky."
     },
     {
@@ -210,9 +464,21 @@
       "height": 400,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 89,
       "scratchesPerMP": 0,
       "specksPerMP": 444.1,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.2004,
+      "marksNeeded": 1,
+      "marginPct": -100,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.6446,
+      "droppedComponents": 1,
       "reason": "Clean but soft and contrasty; no scratches or specks."
     },
     {
@@ -221,9 +487,21 @@
       "height": 314,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 137,
       "scratchesPerMP": 0,
       "specksPerMP": 932.3,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.147,
+      "marksNeeded": 1,
+      "marginPct": -100,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.4931,
+      "droppedComponents": 1,
       "reason": "Clean halftone reproduction (dot texture is print, not damage)."
     },
     {
@@ -232,9 +510,21 @@
       "height": 428,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 1,
+      "specks": 578,
       "scratchesPerMP": 3.26,
       "specksPerMP": 1883.5,
-      "outcome": "TN",
+      "marksPerMP": 3.26,
+      "detectMegapixels": 0.3069,
+      "marksNeeded": 2,
+      "marginPct": -6.9,
+      "marksToFlip": 1,
+      "marginFragile": true,
+      "oneMarkFragile": true,
+      "fragile": true,
+      "giantFraction": 0.4464,
+      "droppedComponents": 1,
       "reason": "Faded, low-contrast halftone but no scratches or specks."
     },
     {
@@ -243,9 +533,21 @@
       "height": 300,
       "actual": false,
       "predicted": false,
+      "outcome": "TN",
+      "scratches": 0,
+      "specks": 169,
       "scratchesPerMP": 0,
       "specksPerMP": 1203.7,
-      "outcome": "TN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.1404,
+      "marksNeeded": 1,
+      "marginPct": -100,
+      "marksToFlip": 1,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.4989,
+      "droppedComponents": 1,
       "reason": "Clean halftone reproduction."
     },
     {
@@ -254,9 +556,21 @@
       "height": 423,
       "actual": true,
       "predicted": false,
+      "outcome": "FN",
+      "scratches": 0,
+      "specks": 352,
       "scratchesPerMP": 0,
       "specksPerMP": 1155.8,
-      "outcome": "FN",
+      "marksPerMP": 0,
+      "detectMegapixels": 0.3046,
+      "marksNeeded": 2,
+      "marginPct": -100,
+      "marksToFlip": 2,
+      "marginFragile": false,
+      "oneMarkFragile": false,
+      "fragile": false,
+      "giantFraction": 0.5846,
+      "droppedComponents": 1,
       "reason": "Obvious creases, cracks and a torn corner across the print."
     }
   ],
@@ -264,13 +578,411 @@
     {
       "file": "Photo 7.jpg",
       "outcome": "FP",
-      "slug": "photo-7"
+      "slug": "photo-7",
+      "scratches": 3,
+      "scratchesPerMP": 17.05,
+      "specksPerMP": 1318.7,
+      "giantFraction": 0.3406,
+      "marginPct": 387.2
     },
     {
       "file": "The Lost Cyclist.jpg",
       "outcome": "FN",
-      "slug": "the-lost-cyclist"
+      "slug": "the-lost-cyclist",
+      "scratches": 0,
+      "scratchesPerMP": 0,
+      "specksPerMP": 1155.8,
+      "giantFraction": 0.5846,
+      "marginPct": -100
     }
   ],
-  "generatedBy": "node scripts/evaluate-test-set.mjs"
+  "decoderCheck": {
+    "what": "Same detector code on pixels from the browser decoder (headless Chromium createImageBitmap + canvas, as main.js does) versus sharp in Node.",
+    "photo3": {
+      "file": "Photo 3.jpg",
+      "sameSize": true,
+      "meanAbsPixelDiff": 0,
+      "maxAbsPixelDiff": 0,
+      "node": {
+        "scratches": 1,
+        "scratchesPerMP": 3.51,
+        "predicted": true
+      },
+      "browser": {
+        "scratches": 1,
+        "scratchesPerMP": 3.51,
+        "predicted": true
+      },
+      "decisionMatches": true,
+      "countMatches": true
+    },
+    "allDecisionsMatch": true,
+    "allCountsMatch": false,
+    "mismatches": [
+      "Photo 13.jpg"
+    ],
+    "perFile": [
+      {
+        "file": "Photo 2.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 1.0558,
+        "maxAbsPixelDiff": 12,
+        "node": {
+          "scratches": 2,
+          "scratchesPerMP": 4.96,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 2,
+          "scratchesPerMP": 4.96,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 3.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 1,
+          "scratchesPerMP": 3.51,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 1,
+          "scratchesPerMP": 3.51,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 4.png",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0.0008,
+        "maxAbsPixelDiff": 1,
+        "node": {
+          "scratches": 1,
+          "scratchesPerMP": 3.21,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 1,
+          "scratchesPerMP": 3.21,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 5.png",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 2,
+          "scratchesPerMP": 8,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 2,
+          "scratchesPerMP": 8,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 6.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0.0014,
+        "maxAbsPixelDiff": 1,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 7.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 3,
+          "scratchesPerMP": 17.05,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 3,
+          "scratchesPerMP": 17.05,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "PHoto 8.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 4,
+          "scratchesPerMP": 8.62,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 4,
+          "scratchesPerMP": 8.62,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 9.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 3,
+          "scratchesPerMP": 10.1,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 3,
+          "scratchesPerMP": 10.1,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 10.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 1.4343,
+        "maxAbsPixelDiff": 10,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 11.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 11,
+          "scratchesPerMP": 18.14,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 11,
+          "scratchesPerMP": 18.14,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 12.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0.0356,
+        "maxAbsPixelDiff": 1,
+        "node": {
+          "scratches": 3,
+          "scratchesPerMP": 6.39,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 3,
+          "scratchesPerMP": 6.39,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 13.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 1.3364,
+        "maxAbsPixelDiff": 10,
+        "node": {
+          "scratches": 3,
+          "scratchesPerMP": 7.25,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 2,
+          "scratchesPerMP": 4.84,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": false
+      },
+      {
+        "file": "Photo 14.png",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 1,
+          "scratchesPerMP": 4,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 1,
+          "scratchesPerMP": 4,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 15.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "PHoto 16.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 2,
+          "scratchesPerMP": 4.17,
+          "predicted": true
+        },
+        "browser": {
+          "scratches": 2,
+          "scratchesPerMP": 4.17,
+          "predicted": true
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 17.webp",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 18.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 19.jpeg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 1,
+          "scratchesPerMP": 3.26,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 1,
+          "scratchesPerMP": 3.26,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "Photo 20.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      },
+      {
+        "file": "The Lost Cyclist.jpg",
+        "sameSize": true,
+        "meanAbsPixelDiff": 0,
+        "maxAbsPixelDiff": 0,
+        "node": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "browser": {
+          "scratches": 0,
+          "scratchesPerMP": 0,
+          "predicted": false
+        },
+        "decisionMatches": true,
+        "countMatches": true
+      }
+    ]
+  },
+  "generatedBy": "node scripts/evaluate-test-set.mjs --thumbs --browser"
 }

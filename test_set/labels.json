@@ -1,13 +1,23 @@
 {
   "task": "Does the photo show scratch, crease, crack or dust/speck damage that the app should repair?",
   "positive": "damaged",
-  "labelledBy": "Juno (orchestrator agent), by eye, from full-resolution crops, BEFORE the detector was written or run",
+  "labelledBy": "Juno (orchestrator agent), by eye, from full-resolution crops, BEFORE the detector was written or run; one label (Photo 11) changed after independent peer review, see revisions",
   "method": "Each image was viewed whole and in native-resolution crops. 'damaged' = defects on the print or negative (scratches, creases, cracks, dust specks, foxing). Scene content (halftone dots, bright floor patches, card borders) does not count.",
   "labels": {
     "PHoto 16.jpg": { "damaged": true, "reason": "Dust specks and faint crease marks across the plain sky." },
     "PHoto 8.jpg": { "damaged": false, "reason": "Clean glass-negative scan; only the printed caption and catalogue number." },
     "Photo 10.jpg": { "damaged": false, "reason": "Stereo card with worn border; the photo area is clean (bright floor patches are part of the scene)." },
-    "Photo 11.jpg": { "damaged": false, "reason": "Clean print; uniform paper border, no visible scratches." },
+    "Photo 11.jpg": {
+      "damaged": true,
+      "reason": "About a dozen white curly hair/dust marks and small specks on the plain plaster wall above the fireplace, visible in a 3x crop.",
+      "changedAfterReview": {
+        "originalDamaged": false,
+        "originalReason": "Clean print; uniform paper border, no visible scratches.",
+        "reviewer": "Iris (opencv-js-expert), independent peer review",
+        "reviewerReason": "Viewed a 3x crop of the wall: about a dozen white curly hair/dust marks and specks. The first by-eye pass missed them.",
+        "confirmedBy": "Quinn (qa-test-engineer) viewed the same 3x crop of the wall (x 400-820, y 20-320) and agrees: white curly hairs and specks are plainly visible."
+      }
+    },
     "Photo 12.jpg": { "damaged": false, "reason": "Clean glass-negative scan with dark borders." },
     "Photo 13.jpg": { "damaged": true, "reason": "Many small foxing/dust specks over the plain studio background." },
     "Photo 14.png": { "damaged": false, "reason": "Clean, sharp street photo." },
@@ -24,5 +34,14 @@
     "Photo 7.jpg": { "damaged": false, "reason": "Clean, low-resolution interior with JPEG blur." },
     "Photo 9.jpg": { "damaged": false, "reason": "Clean glass-negative scan; hand-written caption only." },
     "The Lost Cyclist.jpg": { "damaged": true, "reason": "Obvious creases, cracks and a torn corner across the print." }
-  }
+  },
+  "revisions": [
+    {
+      "file": "Photo 11.jpg",
+      "from": false,
+      "to": true,
+      "when": "after peer review (Iris), before the final evaluation run",
+      "why": "The first by-eye pass missed them. A 3x crop shows white curly hairs and dust specks on the wall, so it is a damaged print by our own definition (dust specks count)."
+    }
+  ]
 }
