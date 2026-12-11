@@ -295,8 +295,10 @@ $('controls').addEventListener('submit', async (e) => {
     };
     await save(scan, { original: current.blob, restored });
   } catch (err) {
+    if (err.name === 'BusyError') { $('cancel').focus(); return; }   // a restore is already running: leave its working state alone
     setView('ready');
     $('restore').focus();
+    if (err.name === 'TimeoutError') { showError('The photo engine stopped responding. Try again.'); return; }
     if (err.name === 'AbortError') { toast('Stopped. Your original photo is untouched.'); return; }
     showError(`Restoring stopped: ${err.message} Try again, or turn off "Enlarge 2×" for very large photos.`);
   }
@@ -327,7 +329,6 @@ let comparePos = 50;
 function setCompare(v) {
   comparePos = Math.round(Math.min(100, Math.max(0, v)));
   compare.style.setProperty('--pos', String(comparePos));
-  $('after-clip').style.clipPath = `inset(0 0 0 ${comparePos}%)`;
   compare.setAttribute('aria-valuenow', String(comparePos));
   compare.setAttribute('aria-valuetext', `${100 - comparePos}% restored`);
 }
