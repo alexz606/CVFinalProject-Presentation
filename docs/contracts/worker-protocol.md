@@ -30,7 +30,8 @@ v1.1 is backwards compatible with v1 for `main.js`: same Engine API, same messag
 |---|---|---|
 | `restore` | `id: number`, `width: number`, `height: number`, `buffer: ArrayBuffer` (RGBA, exactly `width*height*4` bytes), `params: object` (see `pipeline-params.md`) | `[buffer]` |
 
-### Worker-side validation (before any Mat is allocated)
+**Worker-side validation (before any Mat is allocated)**
+
 | Input | Rule | On failure |
 |---|---|---|
 | `width`, `height` | integers, `1..4096` | `error` (`phase:'job'`) |
