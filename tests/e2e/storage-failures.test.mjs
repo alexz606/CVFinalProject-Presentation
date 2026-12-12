@@ -197,7 +197,7 @@ test('unexpected close (site data cleared under an open tab): onClose runs, the 
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Storage.clearDataForOrigin', { origin: srv.url, storageTypes: 'indexeddb' });
   await page.waitForFunction(() => window.__closes === 1, null, { timeout: 15_000 });
-  await page.waitForFunction(() => /The library changed in another tab\. Reload this tab\./.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
+  await page.waitForFunction(() => /The browser closed the photo library \(for example, site data was cleared\)\. Reload this tab\./.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
   assert.equal(await page.isVisible('#banner'), true);
   assert.equal(await page.getAttribute('#banner', 'role'), 'alert');
   assert.equal(await page.textContent('#banner-action'), 'Reload');
@@ -253,7 +253,7 @@ test('Reset with two real app tabs completes; the other tab shows the "changed i
   // tab B still shows the old tile. Delete on it must give the reload message, not a crash.
   await b.click('#library-grid li .btn-icon');
   await b.click('#delete-confirm');
-  await b.waitForFunction(() => /closed or reset in another tab/.test(document.getElementById('banner-text').textContent));
+  await b.waitForFunction(() => /no longer available in this tab/.test(document.getElementById('banner-text').textContent));
   assert.match(await b.textContent('#error'), /Reload this tab/);
   assert.equal(await b.isVisible('#banner-action'), true);
   // opening the stale tile and a restore's save get the same treatment (shown again on every storage action)

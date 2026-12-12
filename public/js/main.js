@@ -61,7 +61,7 @@ function drainAnnounce() {
 }
 
 // ---------- storage guard: every library call goes through here ----------
-const RELOAD_TEXT = 'The Library was closed or reset in another tab. Reload this tab to keep using it.';
+const RELOAD_TEXT = 'The Library is no longer available in this tab. Reload this tab to keep using it.';
 const STORAGE_FULL = 'Not enough storage to save. Download this photo now, or delete some photos from the Library.';
 function lostDb() { const e = new Error('Library closed'); e.name = 'InvalidStateError'; return e; }
 /** Run a storage call. Rejects with a named error; flips to the reload banner when the connection is gone. */
@@ -510,7 +510,7 @@ async function connect() {
     db = await store.openDB({
       onBlocked: () => banner('Close the other tabs of Old Photo Restorer to finish updating the library. This tab continues by itself.'),
       onVersionChange: () => { db = null; reloadBanner('The library changed in another tab. Reload this tab.'); },
-      onClose: () => { db = null; reloadBanner('The library changed in another tab. Reload this tab.'); },
+      onClose: () => { db = null; reloadBanner('The browser closed the photo library (for example, site data was cleared). Reload this tab.'); },
     });
     banner('');
     await renderLibrary();
