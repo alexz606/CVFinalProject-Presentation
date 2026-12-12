@@ -21,10 +21,20 @@ function banner(text, { action } = {}) {
   $('banner').hidden = !text;
 }
 const reloadBanner = (text) => banner(text, { action: { label: 'Reload', run: () => location.reload() } });
-let toastTimer;
-function toast(text, { link } = {}) {
+let toastTimer; let toastHeld = false; let toastMs = 4000;
+const toastHide = () => { $('toast').hidden = true; toastHeld = false; };
+const toastArm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(toastHide, toastMs); };
+{
   const t = $('toast');
-  announce(text);   // the single live region (#live) speaks it; #toast is visual only
+  // Pause auto-dismiss while hovered or while focus is inside; resume on leave/blur.
+  t.addEventListener('mouseenter', () => { toastHeld = true; clearTimeout(toastTimer); });
+  t.addEventListener('mouseleave', () => { if (!t.matches(':focus-within')) { toastHeld = false; toastArm(); } });
+  t.addEventListener('focusin', () => { toastHeld = true; clearTimeout(toastTimer); });
+  t.addEventListener('focusout', (e) => { if (!t.contains(e.relatedTarget) && !t.matches(':hover')) { toastHeld = false; toastArm(); } });
+}
+function toast(text, { link, now = false } = {}) {
+  const t = $('toast');
+  announce(text, { now });   // the single live region (#live) speaks it; #toast is visual only (not a live region)
   t.replaceChildren(document.createTextNode(text));
   if (link) {
     const a = document.createElement('a');
@@ -32,18 +42,22 @@ function toast(text, { link } = {}) {
     t.append(' ', a);
   }
   t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, link ? 6000 : 4000);
+  toastHeld = false; toastMs = link ? 6000 : 4000; toastArm();
 }
-function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; if (text) announceQueue.length = 0; }
 // One live region (#live). Messages are queued and each stays ~1.2 s so a quick follow-up (e.g. "Saved to Library") never overwrites the one before it.
-const announceQueue = []; let announcing = false;
-function announce(text) { announceQueue.push(text); if (!announcing) drainAnnounce(); }
+// { now: true } drops everything queued/pending first, so terminal messages (stopped, error, restored) are spoken promptly.
+const announceQueue = []; let announcing = false; let announceTimers = [];
+function announce(text, { now = false } = {}) {
+  if (now) { announceQueue.length = 0; announceTimers.forEach(clearTimeout); announceTimers = []; announcing = false; }
+  announceQueue.push(text); if (!announcing) drainAnnounce();
+}
 function drainAnnounce() {
   const text = announceQueue.shift();
   if (text === undefined) { announcing = false; return; }
   announcing = true;
   $('live').textContent = '';
-  setTimeout(() => { $('live').textContent = text; setTimeout(drainAnnounce, 1200); }, 30);
+  announceTimers = [setTimeout(() => { $('live').textContent = text; announceTimers = [setTimeout(drainAnnounce, 1200)]; }, 30)];
 }
 
 // ---------- storage guard: every library call goes through here ----------
@@ -179,6 +193,7 @@ const stopStream = (s) => s?.getTracks().forEach((t) => t.stop());
 function stopCamera() { stopStream(stream); stream = null; $('camera-video').srcObject = null; }
 $('camera-open').addEventListener('click', async () => {
   $('camera-error').hidden = true; $('camera-choose').hidden = true;
+  $('camera-video').hidden = false; $('camera-capture').hidden = false;
   const mine = ++camSession;
   setView('camera');
   let s = null;
@@ -196,6 +211,7 @@ $('camera-open').addEventListener('click', async () => {
     $('camera-error').textContent = e.name === 'NotAllowedError'
       ? "Camera access is off. Allow it in your browser's site settings, or choose a photo instead."
       : 'No camera found, or another app is using it. Choose a photo instead.';
+    $('camera-video').hidden = true; $('camera-capture').hidden = true;   // no black preview or dead Capture button
     $('camera-error').hidden = false;
     $('camera-choose').hidden = false;
     $('camera-choose').focus();
@@ -298,7 +314,7 @@ $('controls').addEventListener('submit', async (e) => {
     setView('done');
     setCompare(50);
     $('download').focus();
-    announce('Restored. Drag the photo to compare.');
+    announce('Restored. Drag the photo to compare.', { now: true });
     const scan = {
       id: crypto.randomUUID(), name: current.name, createdAt: Date.now(), params: p,
       width: res.width, height: res.height, damaged: res.damaged, enlargeMethod: res.enlargeMethod, thumb,
@@ -309,7 +325,7 @@ $('controls').addEventListener('submit', async (e) => {
     setView('ready');
     $('restore').focus();
     if (err.name === 'TimeoutError') { showError('The photo engine stopped responding. Try again.'); return; }
-    if (err.name === 'AbortError') { toast('Stopped. Your original photo is untouched.'); return; }
+    if (err.name === 'AbortError') { toast('Stopped. Your original photo is untouched.', { now: true }); return; }
     showError(`Restoring stopped: ${err.message} Try again, or turn off "Enlarge 2×" for very large photos.`);
   }
 });
