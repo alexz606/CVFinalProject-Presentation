@@ -60,8 +60,9 @@ function sanitizeParams(p) {
     q.denoise = p.denoise;
   }
   if (p.sharpen !== undefined) {
-    const s = Number(p.sharpen);
-    if (typeof p.sharpen === 'boolean' || !Number.isFinite(s)) throw new RangeError('sharpen must be a number');
+    // Protocol v1.2: a finite number of type 'number'. No coercion: '0.8', '', null, [1], true are rejected.
+    const s = p.sharpen;
+    if (typeof s !== 'number' || !Number.isFinite(s)) throw new RangeError('sharpen must be a finite number');
     q.sharpen = Math.min(1.5, Math.max(0, s));
   }
   if (p.enlarge !== undefined) {

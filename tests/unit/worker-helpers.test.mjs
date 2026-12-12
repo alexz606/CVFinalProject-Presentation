@@ -41,6 +41,13 @@ test('sanitizeParams keeps the 4 user keys, clamps sharpen, drops everything els
     assert.throws(() => W.sanitizeParams(bad), RangeError, JSON.stringify(bad));
 });
 
+test('sanitizeParams: sharpen must be typeof number and finite (protocol v1.2), no coercion', () => {
+  assert.deepEqual(W.sanitizeParams({ sharpen: 0.8 }), { sharpen: 0.8 });
+  assert.deepEqual(W.sanitizeParams({ scratches: true }), { scratches: true }, 'missing sharpen key = worker default');
+  for (const v of ['0.8', '', null, [1], true, Infinity])
+    assert.throws(() => W.sanitizeParams({ sharpen: v }), RangeError, `sharpen ${JSON.stringify(v)} (${typeof v})`);
+});
+
 test('checkPixels validates size and buffer length before any Mat exists', () => {
   W.checkPixels(2, 3, new ArrayBuffer(24));
   assert.throws(() => W.checkPixels(2, 3, new ArrayBuffer(23)), /expected width\*height\*4 = 24/);
