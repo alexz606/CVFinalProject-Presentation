@@ -43,14 +43,19 @@
     "recall": 0.857
   },
   "fragile": {
-    "rule": "fragile = margin to the 3.5 marks/MP threshold under 10 % (marginFragile), or one mark more/less flips a photo that has marks (oneMarkFragile)",
+    "rule": "fragile = margin to the 3.5 marks/MP threshold under 10 % (marginFragile), or one mark more/less flips the decision, whatever the current count (oneMarkFragile: marksToFlip === 1)",
     "files": [
       "Photo 2.jpg",
       "Photo 3.jpg",
       "Photo 4.png",
+      "Photo 6.jpg",
       "Photo 14.png",
+      "Photo 15.jpg",
       "PHoto 16.jpg",
-      "Photo 19.jpeg"
+      "Photo 17.webp",
+      "Photo 18.jpg",
+      "Photo 19.jpeg",
+      "Photo 20.jpg"
     ],
     "marginUnder10Pct": [
       "Photo 3.jpg",
@@ -61,9 +66,14 @@
       "Photo 2.jpg",
       "Photo 3.jpg",
       "Photo 4.png",
+      "Photo 6.jpg",
       "Photo 14.png",
+      "Photo 15.jpg",
       "PHoto 16.jpg",
-      "Photo 19.jpeg"
+      "Photo 17.webp",
+      "Photo 18.jpg",
+      "Photo 19.jpeg",
+      "Photo 20.jpg"
     ]
   },
   "labelRevisions": [
@@ -215,8 +225,8 @@
       "marginPct": -100,
       "marksToFlip": 1,
       "marginFragile": false,
-      "oneMarkFragile": false,
-      "fragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
       "giantFraction": 0.7461,
       "droppedComponents": 1,
       "reason": "Clean, low-resolution portrait."
@@ -429,8 +439,8 @@
       "marginPct": -100,
       "marksToFlip": 1,
       "marginFragile": false,
-      "oneMarkFragile": false,
-      "fragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
       "giantFraction": 0.6073,
       "droppedComponents": 1,
       "reason": "Clean, sharp street photo; only the photographer's stamp."
@@ -475,8 +485,8 @@
       "marginPct": -100,
       "marksToFlip": 1,
       "marginFragile": false,
-      "oneMarkFragile": false,
-      "fragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
       "giantFraction": 0.6446,
       "droppedComponents": 1,
       "reason": "Clean but soft and contrasty; no scratches or specks."
@@ -498,8 +508,8 @@
       "marginPct": -100,
       "marksToFlip": 1,
       "marginFragile": false,
-      "oneMarkFragile": false,
-      "fragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
       "giantFraction": 0.4931,
       "droppedComponents": 1,
       "reason": "Clean halftone reproduction (dot texture is print, not damage)."
@@ -544,8 +554,8 @@
       "marginPct": -100,
       "marksToFlip": 1,
       "marginFragile": false,
-      "oneMarkFragile": false,
-      "fragile": false,
+      "oneMarkFragile": true,
+      "fragile": true,
       "giantFraction": 0.4989,
       "droppedComponents": 1,
       "reason": "Clean halftone reproduction."

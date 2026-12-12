@@ -69,6 +69,19 @@ test('fragile photos: Photos 3, 4, 14, 19 (Iris) are flagged; Photo 3 is decided
   for (const f of ['Photo 3.jpg', 'Photo 4.png', 'Photo 19.jpeg']) assert.ok(published.fragile.marginUnder10Pct.includes(f), f);
 });
 
+test('fragile rule: one mark flips the decision (marksToFlip 1) even with 0 marks: Photos 6, 15, 17, 18, 20 are flagged', () => {
+  for (const f of ['Photo 6.jpg', 'Photo 15.jpg', 'Photo 17.webp', 'Photo 18.jpg', 'Photo 20.jpg']) {
+    assert.ok(published.fragile.decidedByOneMark.includes(f), `${f} decidedByOneMark`);
+    assert.ok(published.fragile.files.includes(f), `${f} fragile.files`);
+    assert.equal(published.rows.find((r) => r.file === f).marksToFlip, 1, f);
+  }
+  for (const r of published.rows) {
+    assert.equal(r.oneMarkFragile, r.marksToFlip === 1, `${r.file} oneMarkFragile`);
+    assert.equal(r.fragile, r.marginFragile || r.oneMarkFragile, `${r.file} fragile`);
+  }
+  assert.equal(published.fragile.files.length, 11);
+});
+
 test('browser decoder check: decisions match Node (sharp) for Photo 3 and every other photo', () => {
   const d = published.decoderCheck;
   assert.equal(d.photo3.file, 'Photo 3.jpg');

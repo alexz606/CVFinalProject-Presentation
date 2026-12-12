@@ -35,8 +35,8 @@ export function scoreImage(cv, rgba, label, params = {}) {
       detectMegapixels: r4(mp), marksNeeded: needed,
       marginPct, marksToFlip,
       marginFragile: Math.abs(marginPct) < FRAGILE_MARGIN_PCT,       // the stated rule: margin under 10 %
-      oneMarkFragile: det.scratches > 0 && marksToFlip === 1,        // one mark more or less flips a photo that has marks
-      fragile: Math.abs(marginPct) < FRAGILE_MARGIN_PCT || (det.scratches > 0 && marksToFlip === 1),
+      oneMarkFragile: marksToFlip === 1,                             // one mark more or less flips the decision, whatever the current count
+      fragile: Math.abs(marginPct) < FRAGILE_MARGIN_PCT || marksToFlip === 1,
       giantFraction: r4(det.giantFraction), droppedComponents: det.droppedComponents,
     };
   } finally { rgb.delete(); work.delete(); }
@@ -83,7 +83,7 @@ export async function evaluate({ dir = path.join(ROOT, 'test_set'), params = {},
     confusion: { TP, FP, FN, TN },
     metrics: { accuracy: r3((TP + TN) / rows.length), precision: TP + FP ? r3(TP / (TP + FP)) : null, recall: TP + FN ? r3(TP / (TP + FN)) : null },
     fragile: {
-      rule: `fragile = margin to the ${thr} marks/MP threshold under ${FRAGILE_MARGIN_PCT} % (marginFragile), or one mark more/less flips a photo that has marks (oneMarkFragile)`,
+      rule: `fragile = margin to the ${thr} marks/MP threshold under ${FRAGILE_MARGIN_PCT} % (marginFragile), or one mark more/less flips the decision, whatever the current count (oneMarkFragile: marksToFlip === 1)`,
       files: rows.filter((r) => r.fragile).map((r) => r.file),
       marginUnder10Pct: rows.filter((r) => r.marginFragile).map((r) => r.file),
       decidedByOneMark: rows.filter((r) => r.oneMarkFragile).map((r) => r.file),

@@ -177,7 +177,7 @@ On the 20-photo `test_set/` the damage detector scores TP 6, FP 5, FN 1, TN 8: a
 
 - **Not a held-out score.** The thresholds were tuned on these same 20 photos.
 - **Labels are not independent.** An AI agent labelled the photos by eye. A reviewer agent and QA later corrected one label (Photo 11, now damaged); before that the table was TP 5, FP 6, FN 1, TN 8.
-- **Fragile decisions.** Photos 2, 3, 4, 14, 16 and 19 flip with a single mark or a margin under 10% (Photo 3: 0.3%). Node and Chromium decode JPEGs slightly differently: all 20 decisions match, but Photo 13 gives 3 marks in Node and 2 in Chromium.
+- **Fragile decisions.** 11 of 20 photos (2, 3, 4, 6, 14, 15, 16, 17, 18, 19, 20) would flip with one mark more or less, or sit within 10% of the threshold (Photo 3: 0.3%). Five of them (6, 15, 17, 18, 20) have no marks but would flip with one. Node and Chromium decode JPEGs slightly differently: all 20 decisions match, but Photo 13 gives 3 marks in Node and 2 in Chromium.
 - **Giant textured regions are skipped.** On *The Lost Cyclist* one blob covers 58.5% of the frame and is dropped, so the app counts 0 marks (the false negative). The optional split mode catches it only via its border and a torn corner, and raises false positives from 5 to 10, so it is off.
 - The FSRCNN-beats-Lanczos PSNR claim was measured on downscaled photos, not real old scans.
 - Photos over 1200 px are processed at 1200 px, so they lose detail. The OpenCV.js file is 10.87 MB uncompressed.
