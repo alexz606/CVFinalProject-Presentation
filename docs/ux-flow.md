@@ -49,7 +49,7 @@ The viewer is itself `role=slider`, with no separate handle control.
 `aria-valuemin=0`, `aria-valuemax=100`, `aria-valuetext` "N% restored". Alt text: "Original" and "Restored photo: <name>".
 
 ## Toast
-"Saved to Library" with a **View** link (opens the library entry). No dismiss button, no focus trap. It must not cover any control. It fades itself out, but auto-dismiss pauses while it is hovered or holds focus. The toast is not a live region: the page's single status region (`#live`) announces "Restored. Drag the photo to compare." and then "Saved to Library", in that order, so nothing is announced twice. With reduced motion it simply appears and disappears.
+"Saved to Library" with a **View** link (opens the library entry). No dismiss button, no focus trap. It must not cover any editing control (on a phone at the top of the page it may briefly sit over the toolbar; it passes clicks through except on its View link). It fades itself out, but auto-dismiss pauses while it is hovered or holds focus. The toast is not a live region: the page's single status region (`#live`) announces "Restored. Drag the photo to compare." and then "Saved to Library", in that order, so nothing is announced twice. With reduced motion it simply appears and disappears.
 
 ## Library and data states
 | State | Trigger | User sees | Live-region text | Focus | Way out |

@@ -1,76 +1,96 @@
 # Build log: Old Photo Restorer v1
 
-A record of every task, hand-off and review in the v1 build, what was verified, and what is still open. Written by Juno (orchestrator).
+A record of how v1 was built: who did each task, every hand-off and peer review, what was verified, and what is still open. Written by Juno (orchestrator).
 
 ## How the work was actually run (read this first)
 
-In this session the orchestrator had **no `Agent` tool**, so it could not start the expert subagents. Instead of stopping, Juno did every task itself. For each one it **took on the owning expert's role**: it read that expert's `knowledge/<agent>/` notes and examples and followed that expert's skills and contracts. So:
+The build ran in four rounds.
 
-- the "hand-offs" below are hand-offs between **roles** through files and frozen contracts, not messages between separate agents;
-- the "peer reviews" were **not independent**: Juno applied each reviewer's checklist (`code-review-integration`, `privacy-by-design`, `accessibility`, and others) and turned each check into an automated test, so the review keeps running on every commit. Findings and fixes are listed below.
+1. **First build, one agent (commit `0e705eb`).** The orchestrator subagent was started without the `Agent` tool, so it could not start experts. It built the whole app itself, playing each expert's role in turn (reading that expert's `knowledge/` folder and following its skills and contracts). Its "reviews" were checklists it ran on its own work, so they were **not independent**. Its original task table is kept below, under "Round 1".
+2. **Independent peer reviews (8 experts in parallel).** The lead session then started the real expert subagents. Each reviewed **another expert's** work, read-only, and reported findings with a severity.
+3. **Fix batches.** Every finding went to the expert who owns the file. Experts whose files did not overlap ran in parallel. Each expert ended with a `HANDOFF` block, and the orchestrator passed its `next:` items to the next owner with a self-contained prompt.
+4. **Re-reviews and sign-offs.** The original reviewers re-checked the fixed code, again in parallel and read-only. Two new rounds of small fixes followed. QA (Quinn) and privacy (Ward) gave the release sign-offs on the final commit.
 
-Running the same plan with real subagents (`claude --agent orchestrator`) would give truly independent reviews. That is open item 1.
+Experts never called each other. Every hand-off went through the orchestrator.
 
-## Tasks, in order
+## Round 2: independent peer reviews
 
-| # | Role | What was done | Evidence |
-|---|---|---|---|
-| D1 | opencv-js-expert | Probed the 4.12 build: `cv.dnn` module present (`readNetFromTensorflow`, `readNetFromONNX`, `blobFromImage`); no `dnn_superres`, no `fastNlMeansDenoising`. FSRCNN and ESPCN x2 `.pb` (Apache-2.0, GitHub) failed with "DepthSpaceLayer: blocksize is required"; fixed by renaming the attribute key, after which both ran. Chose FSRCNN (smaller, faster). | PSNR on half-size copies of 3 test photos: FSRCNN 22.92 / 24.67 / 29.74 dB vs Lanczos 22.06 / 24.13 / 27.99 dB |
-| D7 | qa-test-engineer | Labelled all 20 `test_set/` photos by eye (whole image plus native-resolution crops) **before** writing the detector: 6 damaged, 14 not. | `test_set/labels.json` |
-| D2–D5 | owners per contract | Wrote and froze `worker-protocol.md`, `storage-api.md`, `pipeline-params.md`, `design-tokens.md`. | `docs/contracts/` |
-| D6 | ux-designer-apple-hig | Flow and state tables (engine, view, library, errors). | `docs/ux-flow.md` |
-| B1 | opencv-js-expert | `pipeline.js`: pure Mat-in/Mat-out stages, every Mat deleted in `finally`, tiled FSRCNN on luma. Detector v1 (top-hat + local std-dev) flagged **all 20** photos (accuracy 0.30). Explored three designs with small grid searches **on the test set itself**; shipped v2 (flat-background scratch count, plus a separate line-opening repair mask) at accuracy 0.65. | `tests/unit/pipeline.test.mjs` |
-| B2 | webassembly-expert | Classic worker (`importScripts` of the versioned engine + pipeline), hardened `cvReady`, model fetched same-origin; supervisor with a 60 s ready timeout, a 120 s job timeout, settle-once, and Cancel that terminates and restarts. | e2e: ready, cancel, responsiveness |
-| B3 | indexeddb-expert | `storage.js`: v1 schema with a fall-through upgrade switch, one strict `readwrite` transaction per save, `event.target.error`, `onversionchange` closes, `onblocked` banner, Reset app data via `deleteDatabase`. | e2e: persistence, reset, blocked reset, blocked upgrade |
-| B4 | frontend-engineer | App shell, file input, drag and drop, samples, camera (opened on click, tracks stopped), compare slider, library grid, download. | e2e suite |
-| B5 | ui-designer-apple-liquid-glass | Tokens and glass toolbar with solid fallbacks, reduced-motion and reduced-transparency support. | `tests/unit/tokens.test.mjs`, screenshots |
-| B6 | qa-test-engineer | `scripts/evaluate-test-set.mjs` runs the shipped pipeline in Node (images decoded with `sharp`) and writes `evaluation.json` and the failure thumbnails. | `tests/unit/evaluation.test.mjs` |
-| B7 | technical-writer | How it works (techniques, confusion table, one FP and one FN explained) and Resources (every link, including both "guides"). | e2e page test |
-| B8 | netlify-deploy-engineer | `netlify.toml` (publish `public`, all headers) and `scripts/serve.mjs`, which applies those headers with Netlify's own parser. | `tests/unit/headers.test.mjs` |
-| B9 | privacy-security-reviewer | Page and worker CSP pair, `Permissions-Policy: camera=(self)`, notices for OpenCV and the modified FSRCNN file. | `tests/unit/privacy.test.mjs`, e2e no-egress |
-| T1 | qa-test-engineer | Two synthetic sample photos with clean ground truth; unit and e2e suites; deviceScaleFactor-2 screenshots. | see Verification |
-| R1 | technical-writer | `README.md` with local run, tests, Git / drag-and-drop / CLI deploys and project structure. | docs linter |
-
-## Hand-offs (role to role, through files)
-
-| From | To | What was passed |
+| Reviewer | Reviewed (author) | Main findings |
 |---|---|---|
-| opencv-js-expert | webassembly-expert | `pipeline-params.md`, `pipeline.js` API (`restore`, `loadFSRCNN`), the model path, "pass `net`, delete `result.rgba`" |
-| webassembly-expert | frontend-engineer | `worker-protocol.md`, `engine.js` events (`state`), `restore()` and `cancel()` |
-| indexeddb-expert | frontend-engineer | `storage-api.md`; the rule "encode Blobs before `saveScan`" |
-| ux-designer-apple-hig | ui-designer-apple-liquid-glass, frontend-engineer | `ux-flow.md` state tables and wording |
-| ui-designer-apple-liquid-glass | frontend-engineer | `design-tokens.md`, `tokens.css` |
-| qa-test-engineer | opencv-js-expert | the label file, then detector v1's 20/20 false-alarm result |
-| opencv-js-expert | qa-test-engineer, technical-writer | detector v2, `evaluation.json`, showcase picks (Photo 7 = FP, The Lost Cyclist = FN) |
-| netlify-deploy-engineer | privacy-security-reviewer | `netlify.toml` for the CSP and egress review |
-| everyone | qa-test-engineer | the finished `public/` for the browser tests |
+| Otto (webassembly-expert) | `pipeline.js` (Iris) | no FSRCNN-to-Lanczos fallback; page params could override tuned values; a stale `data32S` heap view; a `roi`/`blob` leak if `blobFromImage` throws; leak tests missed paths; no enlarge progress |
+| Iris (opencv-js-expert) | worker, engine, evaluation (Otto, Quinn) | Lost Cyclist explanation wrong (real cause: one blob covering 58.5% of the frame); Photo 11 mislabelled; Photo 7 explanation half right; `sr:true` reported without a working forward pass; Cancel during loading and concurrent jobs; no recycle after an error; no buffer size check |
+| Archie (indexeddb-expert) | storage tests (Quinn) | mutation testing: a split-transaction save passed; weak two-tab reset test; no-op upgrade test; thin Blob checks; no VersionError, quota or onclose tests |
+| Quinn (qa-test-engineer) | `storage.js` (Archie) | async rejection, closed-handle tracking, cancellable reset; contract out of date |
+| Wren (ux-designer-apple-hig) | built screens (Theo, Sable) | file-picker focus ring; focus lost on Restore; Delete without confirmation; sticky toolbar covering photos on phones; jargon in status text |
+| Sable (ui-designer-apple-liquid-glass) | markup and screenshots (Theo) | glass tokens; contrast of labels over photos; mobile toolbar; reduced motion; forced-colors |
+| Ward (privacy-security-reviewer) | headers, egress, camera, licences | duplicated CSP on some paths; camera not stopped on `pagehide` or on a late `getUserMedia` result; notices provenance |
+| Paige (technical-writer) | README, Resources, How it works | missing `check-headers.mjs`; a damaged photo described as "a person"; Resources gaps; OpenCV 4.13 vs 4.12 |
 
-## Reviews (checklist owner to author role, findings, resolution)
+## Round 3: fix batches and hand-offs
 
-| Reviewer role | Reviewed | Finding | Resolution |
-|---|---|---|---|
-| webassembly-expert | pipeline Mat deletion | Leak detector missed Mats returned from C++; wrapping cv functions broke Embind overload dispatch (`overloadTable`) | Leak helper tracks C++ returns and keeps `overloadTable`. Mutation check: removing one `delete()` makes the test fail with 3 leaks, as expected. |
-| opencv-js-expert | worker | Checked: `cvReady` not a bare await; deep clone restored; errors decoded with `exceptionFromPtr`; result Mat deleted in `finally` | no defects |
-| ux-designer-apple-hig | styling | Danger fill button in dark mode: white on #ff6961 = 2.82:1 (fails AA) | new `--danger-fill` token (#d70015 dark); contrast test added |
-| ui-designer-apple-liquid-glass | markup | `hidden` overridden by `.btn { display }` | `[hidden] { display: none !important }` |
-| privacy-security-reviewer | headers, CSP, egress | A worker comment containing the text "await cv" tripped the audit; TOML comment "no Functions" tripped the functions check | reworded the comment; the check now ignores TOML comments |
-| qa-test-engineer | storage | Checked: one transaction per save, rejects with `event.target.error`, versionchange closes, blocked paths covered by two-page e2e tests | no defects |
-| technical-writer | pages, README | Docs linter flagged index links to unwritten files | wrote `plan.md` and `build-log.md` |
-| privacy-security-reviewer, qa-test-engineer | release sign-off | All checks green (see Verification) | deploy-ready |
+| Owner | Fix | Handed to |
+|---|---|---|
+| Wren | `docs/ux-flow.md`: decisions, a state table with focus and live text | Theo, Sable |
+| Paige | Resources tools and guide labels, notices table, FSRCNN provenance | Ward |
+| Archie | `storage.js`: always reject, `isOpen`, cancellable reset; contract matches v1 | Theo (storage guard), Quinn (tests) |
+| Sable | glass tokens, contrast, forced-colors, reduced motion, compare handle, phone layout | Theo |
+| Dash | one page-CSP rule pair, `scripts/check-headers.mjs` with a live `--url` mode | Ward, Paige |
+| Theo | storage guard and Reload banner, focus rules, delete confirmation, draggable compare, plain status text, camera always stopped | Quinn |
+| Otto | worker: param sanitizing, buffer check, SR self-test, Cancel while loading, busy guard, recycle on error or heap limit, liveness timeout with heartbeat; `result.srError` | Theo (BusyError, TimeoutError) |
+| Iris | pipeline: FSRCNN-to-Lanczos fallback, user params only, giant-component handling (split mode measured worse, so off), safe heap views, tile cleanup, per-row progress | Otto (worker), Quinn (evaluation) |
+| Quinn | e2e rewritten; Photo 11 relabelled with history kept; per-photo margins, fragile flags, browser decoder check. New tests found **BUG-1** (two live regions) and **BUG-2** (a synchronous `put` throw was not atomic) | Theo (BUG-1), Archie (BUG-2), Paige (numbers) |
+| Theo, Archie | BUG-1: one live region with a queued `announce()`; BUG-2: `tx.abort()` on a synchronous throw | Quinn |
+| Paige | How it works rewritten from `evaluation.json`; README | Iris, Wren, Sable (re-review) |
 
-## Verification
+## Round 4: re-reviews, follow-up fixes and sign-offs
 
-- `npm run test:unit`: 31/31 pass (pipeline 11, headers 8, privacy 6, tokens 3, evaluation 3).
-- `npm run test:e2e`: 10/10 pass in headless Chromium against `public/` served with the `netlify.toml` headers. Longest main-thread gap during a 1024 px restore: 36 ms.
-- Confusion table (20 photos, positive = damaged): TP 5, FP 6, FN 1, TN 8; accuracy 0.65, precision 0.455, recall 0.833. Not held-out: the thresholds were tuned on these photos.
-- Synthetic samples: restoring raises PSNR against the clean truth from 23.95 to 28.04 dB (portrait) and from 22.98 to 24.56 dB (street).
-- `node knowledge/run-examples.mjs`: 32/32 pass. `python3 scripts/validate_team.py`: OK (12 agents, 49 skills).
-- Screenshots: `docs/screenshots/main-after-restore.png`, `docs/screenshots/how-it-works.png` (deviceScaleFactor 2).
+| Re-reviewer | Verdict | New findings, and who fixed them |
+|---|---|---|
+| Sable | reject, then accept | the new table made How it works 605 px wide on a 390 px phone. Sable: `.page > * { min-width: 0 }` and a focus ring for table scrollers |
+| Ward | **sign-off: yes** | info only: `rel` on one How it works link (Paige) |
+| Dash | not deploy-ready, then fixed | no CI gate before Netlify auto-publishes `main`. Dash: `.github/workflows/ci.yml` and `engines`. Paige: README with branch protection, a prominent drag-and-drop header warning, the CLI link step |
+| Iris | accept | fragile definition missed 0-mark photos (Quinn: rule now `marksToFlip === 1` or margin under 10%, 11 photos); text fixes (Paige); contract strictness (Iris), which led Otto to make `sharpen` a strict number |
+| Wren | accept | "Stopped" announced 6 s late, camera-denied preview, toast reachability (Theo); Details chevron, toast position (Sable); spec updates (Wren) |
+| Otto | accept | progress-callback errors were treated as SR failures; no regression test for stale heap views (Iris: both fixed, each new test fails on its mutation) |
+| Archie | accept (all 6 mutations killed) | no onclose test, a test that could hang, a stubbed quota test (Quinn: real unexpected-close and CDP quota tests, timeouts); contract sentence on synchronous throws (Archie). QA then found the close banner blamed "another tab" (Theo, orchestrator) |
+| Quinn | **QA sign-off: yes** on `18c117d`; final gate on the last commit below | none |
+
+Decisions the orchestrator made along the way:
+- tuned detector values stay internal;
+- Photo 11 is relabelled;
+- presets are deferred from v1;
+- `splitLevels` stays 0;
+- slider Home is the ARIA minimum;
+- the DB-gone banner leaves focus where it is;
+- `sharpen` is tightened in code rather than loosening the protocol;
+- FSRCNN stays the default on phones (it is off the main thread, cancellable, and "Enlarge 2×" can be turned off).
+
+## Round 1: the single-agent first build (kept for the record)
+
+| # | Role played | What was done |
+|---|---|---|
+| D1 | opencv-js-expert | Probed the 4.12 build: `cv.dnn` present, no `dnn_superres` or `fastNlMeansDenoising`. FSRCNN x2 `.pb` needed one attribute renamed (`block_size` to `blocksize`). PSNR on 3 test photos: FSRCNN 22.92 / 24.67 / 29.74 dB vs Lanczos 22.06 / 24.13 / 27.99 dB |
+| D7 | qa-test-engineer | Labelled the 20 `test_set/` photos by eye before writing the detector |
+| D2–D6 | contract owners, ux | Froze the four contracts and the flow tables |
+| B1–B9 | each owner | Pipeline, worker, storage, app shell, styles, evaluation script, pages, `netlify.toml`, CSP and notices |
+| T1, R1 | qa, writer | Two synthetic sample photos, test suites, README |
+
+## Verification (final commit)
+
+Final gate by Quinn on `7cae905` (QA sign-off: yes), with Ward's privacy sign-off and Wren's UX sign-off on the same commit:
+- `npm run test:unit`: 69/69 pass.
+- `npm run test:e2e`: 37/37 pass, run twice, no flaky tests (headless Chromium, `public/` served with the `netlify.toml` headers).
+- `npm run check:headers`: 10/10.
+- `node knowledge/run-examples.mjs`: 32/32. `python3 scripts/validate_team.py`: OK (12 agents, 49 skills). Docs linter: OK (119 files).
+- Exploratory pass on a `git archive` copy: both samples restore and save; Cancel to "Stopped" in 32 ms; camera denied hides the preview and Capture; the library survives a reload; Download works; How it works lists 11 fragile photos with no overflow at 390 px; 0 console errors.
+- Confusion table (20 photos, positive = damaged): TP 6, FP 5, FN 1, TN 8; accuracy 0.70, precision 0.545, recall 0.857. Not held-out.
+- Only CI and documentation changed after `7cae905` (Playwright pinned to 1.63.0 in CI; toast wording in `ux-flow.md`; this log).
 
 ## Open items
-1. Reviews were not independent (no `Agent` tool in this session). Re-run the review batch with real subagents.
-2. The detector is weak (precision 0.46) and its score is not held-out. A labelled held-out set, or a learned damage segmenter, is the next step.
-3. "The guide" is ambiguous; both guides are linked.
-4. No real Netlify deploy was made (no CLI or account here). Run the README's curl checks after the first deploy.
-5. Resource URLs for docs.opencv.org tutorials (inpainting, dnn_superres) and the FSRCNN project page could not be opened from this network **[verify]**.
-6. Thin real lines (wires, spokes) can be softened by the repair mask.
+1. No real Netlify deploy was made from here. After the first deploy, run `node scripts/check-headers.mjs --url https://<site>` to confirm the `/:page` CSP rule on Netlify's CDN **[verify]**.
+2. The detector is weak (precision 0.545), its thresholds were tuned on the same 20 photos, and 11 of the 20 decisions would flip with one mark. A labelled held-out set is the next step.
+3. "The guide" in the brief is ambiguous; both guides are linked on Resources.
+4. FSRCNN takes about 10 s for a 1200 px photo on a desktop CPU; phones will be slower. Lanczos on phones is an open product decision.
+5. Presets ("Gentle", "Strong") are deferred from v1.
+6. CI has no lint step (no JavaScript linter is set up; the docs linter runs locally).
+7. Branch protection on `main` and Netlify's auto-publish setting are the repo owner's to set (README, Git-based deploy step 5).
