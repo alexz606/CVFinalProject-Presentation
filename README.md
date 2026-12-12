@@ -49,7 +49,7 @@ The site is the `public/` folder. `netlify.toml` sets `publish = "public"`, has 
 2. In Netlify: **Add new site > Import an existing project > GitHub**, pick the repository.
 3. Branch `main`; leave the build command blank (Netlify may pre-fill one: clear it); publish directory `public` (read from `netlify.toml`). Deploy.
 4. Netlify publishes **every push to `main` to production**. Other branches and pull requests get deploy previews (separate origins, so their library starts empty).
-5. Protect `main` in GitHub (**Settings > Branches > Add branch protection rule**, branch `main`, **Require status checks to pass before merging**, select **CI**). Then nothing reaches production unless the CI workflow passes (described in the Continuous integration section).
+5. Protect `main` in GitHub (**Settings > Branches > Add branch protection rule**, branch `main`, **Require status checks to pass before merging**, select the check **test** (listed as "CI / test"; it appears after the workflow has run once)). Then nothing reaches production unless the CI workflow passes (described in the Continuous integration section).
 6. Optional: if you want QA and privacy sign-off before anything goes live, stop automatic publishing in Netlify (**Deploys > Stop auto publishing** [verify]). Each push still builds a deploy. After the checks, open the checked deploy and choose **Publish deploy** by hand.
 
 ### Continuous integration

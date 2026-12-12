@@ -4,6 +4,9 @@
   "private": true,
   "description": "Browser-only old photo restorer: OpenCV.js (WebAssembly) in a Web Worker, IndexedDB library, static Netlify site.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "npm run test:unit && npm run test:e2e",
