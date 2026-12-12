@@ -5,7 +5,7 @@
 ## Database
 - Name `old-photo-restorer` (`DB_NAME`), version `1` (`DB_VERSION`, one constant). Upgrades run in `onupgradeneeded` as a fall-through `switch (e.oldVersion)` with no `break`s.
 - v1 ships exactly two stores. (`settings` and `history` stores from the schema skill are NOT created in v1; adding them is a v2 migration.)
-  - `scans` (keyPath `id`, index `createdAt`): `{ id: string (crypto.randomUUID), name: string, createdAt: number (ms), params: object, width, height, damaged: boolean, enlargeMethod: string, thumb: Blob }`.
+  - `scans` (keyPath `id`, index `createdAt`): `{ id: string (crypto.randomUUID), name: string, createdAt: number (ms), params: object, width, height, damaged: boolean, enlargeMethod: string, thumb: Blob }`. Only `id` (the keyPath) is required by IndexedDB. `damaged`, `enlargeMethod` and `thumb` (and the other fields) are written by the app, not enforced by storage: `saveScan` stores the object as given and does not validate its shape.
   - `images` (keyPath `id`, index `scanId`): `{ id: '<scanId>:original' | '<scanId>:restored', scanId, blob: Blob }`. Blobs only, never base64.
 
 ## Migration rules for future versions
@@ -25,6 +25,8 @@ Every function returns a Promise and never throws synchronously. Errors are `DOM
 | `AbortError` | transaction aborted, or `resetAppData` cancelled via `signal` | retry / "Reset cancelled" |
 | `VersionError` | `openDB` and the stored DB is newer than this code | "Reload to update the app" |
 | `DataError` etc. | bad arguments (e.g. scan without `id`) | programming error |
+
+If a `saveScan`/`deleteScan` write throws synchronously (e.g. a `DataCloneError` from `put`), the transaction is aborted and the promise rejects with the original error, with nothing written. The promise is rejected before `abort()` is called, so the `AbortError` that `onabort` reports afterwards is ignored. (BUG-2 fix; see `txDone` in `public/js/storage.js`.)
 
 ## Functions
 | Function | Returns | Notes |
@@ -46,3 +48,6 @@ All non-IDB work (PNG encoding, thumbnails) is done BEFORE `saveScan` opens its 
 - `onBlocked` fires while another tab still holds a connection (show "Close the other tabs...").
 - `signal` (`AbortSignal`): `controller.abort()` makes the promise reject with `AbortError` right away (also if already aborted, before anything is closed). Wire it to a "Cancel" button on the blocked banner, then reconnect with `openDB()`.
 - Limit: browsers cannot cancel a queued `deleteDatabase`. After an abort the delete stays queued and may still complete later, when the blocking tab closes; that tab's next `openDB` then recreates an empty library. Tell the user "reset cancelled" only together with "close the other tab or reload".
+
+## Changelog
+- 2026-12-12: Errors: documented that a synchronous write failure (e.g. `DataCloneError`) aborts the transaction and rejects with the original error (BUG-2). `scans` shape: `damaged`, `enlargeMethod`, `thumb` are written by the app, not enforced by storage. No schema change; still v1.
