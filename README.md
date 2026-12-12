@@ -11,7 +11,7 @@ Pages: **Restore** (`/`), **How it works** (`/how-it-works.html`: techniques, co
 
 ## Run locally
 
-Requirements: Node.js 22.
+Requirements: Node.js 22 or later (`engines` in `package.json`).
 
 ```bash
 npm install
@@ -43,33 +43,98 @@ Screenshots are saved to `docs/screenshots/`. `npm run test:unit` needs neither.
 
 The site is the `public/` folder. `netlify.toml` sets `publish = "public"`, has no build command, and holds **all** response headers (page CSP, the worker's own CSP, `Permissions-Policy: camera=(self)`, `application/wasm` for `.wasm`, and `immutable` caching only for the version-named `/vendor/` and `/models/` files). Do not add a `public/_headers` file: if both set the same header, `netlify.toml` wins.
 
-**Git-based (recommended)**
+### Git-based (recommended)
+
 1. Push this repository to GitHub.
 2. In Netlify: **Add new site > Import an existing project > GitHub**, pick the repository.
 3. Branch `main`; leave the build command blank (Netlify may pre-fill one: clear it); publish directory `public` (read from `netlify.toml`). Deploy.
-4. Every push to `main` deploys production; other branches and pull requests get deploy previews (separate origins, so their library starts empty).
+4. Netlify publishes **every push to `main` to production**. Other branches and pull requests get deploy previews (separate origins, so their library starts empty).
+5. Protect `main` in GitHub (**Settings > Branches > Add branch protection rule**, branch `main`, **Require status checks to pass before merging**, select **CI**). Then nothing reaches production unless the CI workflow passes (described in the Continuous integration section).
+6. Optional: if you want QA and privacy sign-off before anything goes live, stop automatic publishing in Netlify (**Deploys > Stop auto publishing** [verify]). Each push still builds a deploy. After the checks, open the checked deploy and choose **Publish deploy** by hand.
 
-**Drag and drop (not for a real deploy)**: in Netlify, **Add new site > Deploy manually** and drop the `public/` folder. **Warning:** a dropped folder has no `netlify.toml`, so the site gets **no CSP and no caching headers**. Use Git or the CLI for a real deploy.
+### Continuous integration
 
-**CLI** (run it from the repository root: the CLI reads `netlify.toml` from there)
+`.github/workflows/ci.yml` is a GitHub Actions workflow named **CI**. It runs on every push and pull request, in this order:
+
+| Step | What it checks |
+|---|---|
+| Header check | `npm run check:headers` reads `netlify.toml` |
+| Unit tests | `npm run test:unit` |
+| Team validator | `python3 scripts/validate_team.py` |
+| Playwright e2e | `npm run test:e2e` in headless Chromium |
+
+### Drag and drop
+
+> **Warning: a dropped folder ignores `netlify.toml`, so EVERY custom header is lost.** The site is then served without:
+> - Content-Security-Policy (the page CSP and the worker's own CSP),
+> - `X-Content-Type-Options: nosniff`,
+> - `Referrer-Policy: no-referrer`,
+> - `Permissions-Policy` (`camera=(self)`),
+> - `Cross-Origin-Opener-Policy: same-origin`,
+> - the `immutable` caching for `/vendor/` and `/models/` (and the other `Cache-Control` rules).
+>
+> Use it only for a quick look. **Never use it for production.**
+
+To try it: in Netlify, **Add new site > Deploy manually** and drop the `public/` folder.
+
+### CLI
+
+Run these from the repository root: the CLI reads `netlify.toml` from there, and the headers come from that root file.
+
 ```bash
 npm i -g netlify-cli
+```
+
+```bash
 netlify login
+```
+
+Link this folder to a site (`link` for an existing site, `init` for a new one) [verify]:
+
+```bash
+npx netlify-cli link
+```
+
+```bash
 netlify deploy --dir=public          # draft URL
+```
+
+```bash
 netlify deploy --dir=public --prod   # production
 ```
 
-**After deploying, check the headers:**
+### After deploying, check the headers
+
+The post-deploy check below confirms that the headers from `netlify.toml` are really served [verify]. First the config check (no network):
+
 ```bash
-npm run check:headers                                                        # config check: netlify.toml, no network
-npm run check:headers -- --url https://<your-site>.netlify.app             # live check against the deployed site
+npm run check:headers
 ```
-Manual alternative with curl:
+
+Then the live check against the deployed site:
+
 ```bash
-curl -sI https://<site>/ | grep -i content-security-policy                 # strict, no unsafe-eval
-curl -sI https://<site>/js/cv-worker.js | grep -i content-security-policy  # exactly one, with 'unsafe-eval'
-curl -sI https://<site>/vendor/opencv-4.12.0.js | grep -i cache-control     # immutable
+npm run check:headers -- --url https://<your-site>.netlify.app
 ```
+
+Manual alternative with curl. The page CSP is strict, with no `unsafe-eval`:
+
+```bash
+curl -sI https://<site>/ | grep -i content-security-policy
+```
+
+The worker has exactly one CSP, with `'unsafe-eval'`:
+
+```bash
+curl -sI https://<site>/js/cv-worker.js | grep -i content-security-policy
+```
+
+The vendored engine is `immutable`:
+
+```bash
+curl -sI https://<site>/vendor/opencv-4.12.0.js | grep -i cache-control
+```
+
 Then load the site, restore a sample photo, refresh, and check it is still in the library.
 
 ## Project structure
@@ -84,15 +149,20 @@ public/                    the deployed site
   js/cv-worker.js          the only place OpenCV runs
   js/pipeline.js           pure restoration functions (same file runs in the worker and in Node tests)
   js/storage.js            IndexedDB library: versioned schema, atomic saves, reset
+  js/how-it-works.js       renders the How it works page from data/evaluation.json
   css/tokens.css, app.css  design tokens and styles
-  vendor/opencv-4.12.0.js  self-hosted OpenCV.js (+ licence)
-  models/fsrcnn-x2-1.0.0.pb  super-resolution model (+ licence)
+  vendor/opencv-4.12.0.js  self-hosted OpenCV.js
+  vendor/opencv-4.12.0.LICENSE.txt  its licence
+  models/fsrcnn-x2-1.0.0.pb  super-resolution model
+  models/fsrcnn-x2-1.0.0.LICENSE.txt  its licence
+  img/icon.svg             app icon
   samples/                 two synthetic sample photos
   data/evaluation.json     test-set scores shown on How it works
   img/eval/                before / mask / after thumbnails of the two failures
 netlify.toml               publish folder and all headers
+.github/workflows/ci.yml   the CI workflow: header check, unit tests, team validator, e2e
 test_set/                  20 test photos + labels.json (by-eye labels with reasons)
-scripts/                   serve, check-headers, evaluate-test-set, make-samples, get-model, patch-tf-depthtospace
+scripts/                   serve, check-headers, evaluate-test-set, make-samples, get-model.sh, patch-tf-depthtospace
 tests/unit, tests/e2e      node:test suites
 docs/README.md              the guide: the project's research notes (index)
 docs/contracts/            worker protocol, storage API, pipeline params, design tokens
