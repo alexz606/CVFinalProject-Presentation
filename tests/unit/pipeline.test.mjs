@@ -199,3 +199,53 @@ test('a pipeline error still frees its Mats', () => {
   bad.delete(); badMask.delete();
   assert.equal(leaks.count(), 0);
 });
+
+test('an error thrown by onProgress during FSRCNN propagates: no Lanczos fallback, no srError, no leaks', async () => {
+  const rgba = await readRGBA('public/samples/sample-portrait.jpg');
+  const boom = new Error('heartbeat failed');
+  let srCalls = 0;
+  // Throw on the first per-tile-row callback, i.e. from INSIDE superResolveFSRCNN (fraction > 0.7).
+  const onProgress = (stage, f) => { if (stage === 'enlarge' && f > 0.7) { srCalls++; throw boom; } };
+  leaks.reset();
+  let result = null;
+  try {
+    assert.throws(() => { result = P.restore(cv, rgba, {}, { net, onProgress }); }, (e) => e === boom);
+    assert.equal(result, null, 'restore must not return a (Lanczos) result');
+    assert.equal(srCalls, 1, 'the callback ran once, inside the FSRCNN tile loop');
+  } finally { rgba.delete(); if (result) result.rgba.delete(); }
+  assert.equal(leaks.count(), 0);
+});
+
+// Regression for the stale data32S view: force a REAL Wasm heap growth right after every
+// connectedComponentsWithStats call (growth detaches every typed-array view taken earlier). If detectDamage
+// took a heap view (labels/stats/flat/lineMap/keepMask/giant/mask) before the call, the mask changes or it throws.
+test('detectDamage reads heap views only after connectedComponentsWithStats (forced heap growth leaves the mask unchanged)', async () => {
+  const rgba = await readRGBA('test_set/The Lost Cyclist.jpg', { maxSide: 800 }); const rgb = P.toRGB(cv, rgba);
+  const opts = { tuned: { splitLevels: 1 } };          // 3 calls: level 0, level 1 (inside the giant), addRepairLines
+  const real = cv.connectedComponentsWithStats, ballast = [];
+  let calls = 0, grows = 0, ref = null, got = null;
+  const hook = function (...a) {
+    const n = real.apply(this, a); calls++;
+    const len = cv.HEAP8.length;
+    while (cv.HEAP8.length === len) ballast.push(new cv.Mat(1, 8 << 20, cv.CV_8UC1));
+    grows++; return n;
+  };
+  if (real.overloadTable) hook.overloadTable = real.overloadTable;   // Embind dispatches overloads through it
+  if ('argCount' in real) hook.argCount = real.argCount;
+  leaks.reset();
+  try {
+    ref = P.detectDamage(cv, rgb, {}, opts);
+    const heap0 = cv.HEAP8.length;
+    cv.connectedComponentsWithStats = hook;
+    try { got = P.detectDamage(cv, rgb, {}, opts); } finally { cv.connectedComponentsWithStats = real; }
+    assert.ok(calls >= 3 && grows === calls && cv.HEAP8.length > heap0, `calls ${calls}, grows ${grows}`);
+    assert.ok(got.splitComponents >= 1, 'the split level (second labelling) ran');
+    assert.ok(cv.countNonZero(ref.mask) > 0, 'reference mask is not empty');
+    assert.deepEqual({ ...got, mask: 0 }, { ...ref, mask: 0 }, 'same counts');
+    assert.ok(Buffer.from(got.mask.data).equals(Buffer.from(ref.mask.data)), 'same mask after forced heap growth');
+  } finally {
+    for (const m of [rgba, rgb, ...ballast]) m.delete();
+    if (ref) ref.mask.delete(); if (got) got.mask.delete();
+  }
+  assert.equal(leaks.count(), 0);
+});

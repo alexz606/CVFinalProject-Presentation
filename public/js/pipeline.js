@@ -394,6 +394,7 @@
    * @param {{net?: object, now?: () => number, onProgress?: (stage: string, fraction: number) => void,
    *   tuned?: object}} [opts] `net` = FSRCNN (optional); `tuned` = overrides of tuned internals (tests/eval only)
    * If FSRCNN throws, the stage falls back to Lanczos: enlargeMethod 'lanczos-x2' and `srError` set.
+   * An error thrown by `onProgress` is never treated as an SR failure: `restore` throws it (no fallback).
    * @returns {{ rgba: cv.Mat, scratchesPerMP: number, specksPerMP: number, damaged: boolean, enlargeMethod: string,
    *   srError: string|null, timings: object, params: object, width: number, height: number }}
    */
@@ -416,11 +417,18 @@
       c = sharpen(cv, b, p.sharpen, p.sharpenSigma); lap('sharpen'); progress('enlarge', 0.7);
       let enlargeMethod = 'none', srError = null;
       if (p.enlarge === 2 && net) {
+        // Only SR / dnn failures fall back to Lanczos. An error thrown by the caller's progress callback
+        // (e.g. the worker's heartbeat) is tagged here and re-thrown, so it fails the job unchanged.
+        let progressFailure = null;
+        const onRow = (f) => {
+          try { progress('enlarge', 0.7 + 0.28 * f); } catch (e) { progressFailure = { error: e }; throw e; }
+        };
         try {
-          d = superResolveFSRCNN(cv, net, c, 0, (f) => progress('enlarge', 0.7 + 0.28 * f));
+          d = superResolveFSRCNN(cv, net, c, 0, onRow);
           enlargeMethod = 'fsrcnn-x2';
         } catch (e) {
           d = null;                                 // superResolveFSRCNN deleted its own Mats
+          if (progressFailure) throw progressFailure.error;
           srError = errText(cv, e);
         }
       }
