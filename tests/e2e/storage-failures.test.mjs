@@ -42,8 +42,8 @@ const installStub = (page, kind) => page.evaluate((kind) => {
       return put.call(this, v, k);
     };
   } else if (kind === 'quota') {
-    // Chromium headless ignores CDP Storage.overrideQuotaForOrigin for IndexedDB (measured: quota 0 and 1 byte still saved), so make
-    // the save transaction really abort, with the real DOMException a full disk produces as tx.error.
+    // Stub variant (kept next to the real CDP quota test below): make the save transaction abort, with the real DOMException a
+    // full disk produces as tx.error.
     // A real full disk fails at COMMIT, after every request succeeded: no request errors, only tx.onabort with tx.error = QuotaExceededError.
     // So abort from inside the last write's success handler (an abort while requests are pending would give them AbortErrors first).
     const orig = IDBDatabase.prototype.transaction, put = IDBObjectStore.prototype.put;
@@ -129,7 +129,7 @@ test('atomic save through the real app: a failing second write shows a plain err
   await ctx.close();
 });
 
-test('QuotaExceededError on save: "Not enough storage" text, nothing stored, the restored photo stays downloadable', { timeout: 240_000 }, async () => {
+test('QuotaExceededError on save (stubbed abort): "Not enough storage" text, nothing stored, the restored photo stays downloadable', { timeout: 240_000 }, async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openApp(ctx, srv);
   await installStub(page, 'quota');
@@ -148,6 +148,77 @@ test('QuotaExceededError on save: "Not enough storage" text, nothing stored, the
   assert.equal(await libraryCount(page), 0);
   assert.deepEqual(await idbCounts(page), { scans: 0, images: 0 }, 'the aborted save left nothing');
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+const STORAGE_FULL = 'Not enough storage to save. Download this photo now, or delete some photos from the Library.';
+
+// Real quota: CDP Storage.overrideQuotaForOrigin (measured on this Chromium: quota 1 byte makes the real save transaction fail).
+test('REAL quota: with a 1-byte origin quota the save fails with the "Not enough storage" text, leaves no partial records, and the photo stays downloadable', { timeout: 240_000 }, async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openApp(ctx, srv);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: srv.url, quotaSize: 1 });
+  await page.setInputFiles('#file-input', SAMPLE);
+  await page.click('#restore');
+  await page.waitForFunction(() => document.body.dataset.view === 'done', null, { timeout: 120_000 });
+  await page.waitForFunction(() => !document.getElementById('error').hidden, null, { timeout: 30_000 });
+  assert.equal(await page.textContent('#error'), STORAGE_FULL);
+  assert.equal(await page.getAttribute('#error', 'role'), 'alert');
+  assert.equal(await page.evaluate(() => document.body.dataset.view), 'done', 'the result stays on screen');
+  assert.equal(await activeId(page), 'download');
+  assert.equal(await libraryCount(page), 0);
+  assert.deepEqual(await idbCounts(page), { scans: 0, images: 0 }, 'atomic: neither the scan nor an image remains');
+  await assertDownloads(page);
+  // lift the quota: the same app saves normally again (so the zero counts above were caused by the quota, not by a broken save)
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: srv.url });
+  await page.setInputFiles('#file-input', SAMPLE);
+  await page.click('#restore');
+  await page.waitForFunction(() => /^Saved to Library/.test(document.getElementById('toast').textContent), null, { timeout: 120_000 });
+  assert.deepEqual(await idbCounts(page), { scans: 1, images: 2 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Chromium CAN force an unexpected close: CDP Storage.clearDataForOrigin (storageTypes indexeddb) deletes the database under open
+// connections and the browser fires IDBDatabase 'close' (this is what "Clear site data" does). Measured: onClose fires once.
+test('unexpected close (site data cleared under an open tab): onClose runs, the app shows the Reload banner, library calls reject cleanly', { timeout: 120_000 }, async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openApp(ctx, srv);
+  await seedScan(page, 'one.png');
+  await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#library-grid li').length === 1);
+  assert.equal(await page.isVisible('#banner'), false, 'no banner while the connection is healthy');
+  // a second, page-level connection with our own onClose hook, to prove the browser really fired 'close' (not just the app's banner)
+  await page.evaluate(async () => {
+    const s = await import('/js/storage.js'); window.__s = s; window.__closes = 0;
+    window.__probe = await s.openDB({ onClose: () => { window.__closes++; } });
+  });
+  assert.equal(await page.evaluate(() => window.__s.isOpen(window.__probe)), true);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Storage.clearDataForOrigin', { origin: srv.url, storageTypes: 'indexeddb' });
+  await page.waitForFunction(() => window.__closes === 1, null, { timeout: 15_000 });
+  await page.waitForFunction(() => /The library changed in another tab\. Reload this tab\./.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
+  assert.equal(await page.isVisible('#banner'), true);
+  assert.equal(await page.getAttribute('#banner', 'role'), 'alert');
+  assert.equal(await page.textContent('#banner-action'), 'Reload');
+  // storage.js: the closed handle rejects with InvalidStateError for every operation, never throws synchronously
+  const rejects = await page.evaluate(async () => {
+    const s = window.__s, db = window.__probe, out = {};
+    out.isOpen = s.isOpen(db);
+    for (const [k, f] of Object.entries({ list: () => s.listScans(db), get: () => s.getImage(db, 'x', 'original'), del: () => s.deleteScan(db, 'x') })) {
+      try { await f(); out[k] = 'resolved'; } catch (e) { out[k] = e.name; }
+    }
+    return out;
+  });
+  assert.deepEqual(rejects, { isOpen: false, list: 'InvalidStateError', get: 'InvalidStateError', del: 'InvalidStateError' });
+  // the app: opening the stale tile gives the Reload text, no uncaught error
+  await page.click('#library-grid li .tile-open');
+  assert.match(await bannerText(page), /Reload/);
+  assert.deepEqual(errors, [], 'no page error or console error after an unexpected close');
+  // Reload recovers to an empty library
+  await Promise.all([page.waitForEvent('load'), page.click('#banner-action')]);
+  await page.waitForFunction(() => document.getElementById('library-empty').hidden === false, null, { timeout: 30_000 });
+  assert.equal(await page.isVisible('#banner'), false);
   await ctx.close();
 });
 
@@ -174,7 +245,7 @@ test('Reset with two real app tabs completes; the other tab shows the "changed i
   assert.equal(await libraryCount(a), 0);
   assert.deepEqual(await idbCounts(a), { scans: 0, images: 0 });
 
-  await b.waitForFunction(() => /The library changed in another tab\. Reload this tab\./.test(document.getElementById('banner-text').textContent));
+  await b.waitForFunction(() => /The library changed in another tab\. Reload this tab\./.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
   assert.equal(await b.isVisible('#banner'), true);
   assert.equal(await b.getAttribute('#banner', 'role'), 'alert');
   assert.equal(await b.textContent('#banner-action'), 'Reload');
@@ -196,7 +267,7 @@ test('Reset with two real app tabs completes; the other tab shows the "changed i
   await ctx.close();
 });
 
-test('resetAppData with a signal: AbortError while another connection blocks it; our handle is closed for good', async () => {
+test('resetAppData with a signal: AbortError while another connection blocks it; our handle is closed for good', { timeout: 30_000 }, async () => {
   const ctx = await browser.newContext(); const page = await ctx.newPage(); await page.goto(srv.url + '/resources.html');
   await seedScan(page);
   const other = await holdRawConnection(ctx, srv);
@@ -204,25 +275,26 @@ test('resetAppData with a signal: AbortError while another connection blocks it;
     const s = await import('/js/storage.js'); const db = await s.openDB();
     const ctl = new AbortController(); let blocked = 0;
     const p = s.resetAppData({ db, signal: ctl.signal, onBlocked: () => { blocked++; setTimeout(() => ctl.abort(), 50); } }).then(() => 'resolved', (e) => e.name);
-    const outcome = await p;
-    const after = await s.listScans(db).then(() => 'ok', (e) => e.name);
+    // a regression (Reset ignoring onblocked) would never settle: report it instead of hanging
+    const outcome = await Promise.race([p, new Promise((r) => setTimeout(() => r('HUNG (no settle in 10 s)'), 10_000))]);
+    const after = outcome.startsWith('HUNG') ? 'n/a' : await s.listScans(db).then(() => 'ok', (e) => e.name);
     return { outcome, blocked, open: s.isOpen(db), after };
   });
   assert.deepEqual(r, { outcome: 'AbortError', blocked: 1, open: false, after: 'InvalidStateError' });
   await other.close(); await ctx.close();
 });
 
-test('Cancel reset while another connection blocks it: the Cancel reset button gives "Reset cancelled" and then a Reload banner', { timeout: 120_000 }, async () => {
+test('Cancel reset while another connection blocks it: the Cancel reset button gives "Reset cancelled" and then a Reload banner', { timeout: 60_000 }, async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openApp(ctx, srv);
   await seedScan(page);
   await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#library-grid li').length === 1);
   const other = await holdRawConnection(ctx, srv);
   await page.click('#reset'); await page.click('#reset-confirm');
-  await page.waitForFunction(() => /finish resetting/.test(document.getElementById('banner-text').textContent));
+  await page.waitForFunction(() => /finish resetting/.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
   assert.equal(await page.textContent('#banner-action'), 'Cancel reset');
   await page.click('#banner-action');
-  await page.waitForFunction(() => /^Reset cancelled\. Reload the page to keep using the Library\./.test(document.getElementById('banner-text').textContent));
+  await page.waitForFunction(() => /^Reset cancelled\. Reload the page to keep using the Library\./.test(document.getElementById('banner-text').textContent), null, { timeout: 15_000 });
   assert.equal(await page.textContent('#banner-action'), 'Reload', 'then a Reload banner');
   assert.equal(await page.isVisible('#banner'), true);
   // the app tab no longer has a usable connection: a library action says Reload, it does not throw
