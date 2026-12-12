@@ -29,7 +29,7 @@
     <section class="card" aria-labelledby="t-pipeline">
       <h2 id="t-pipeline">The restoration techniques</h2>
       <p>The worker runs these steps in order. Each is a classical image-processing technique, except the enlargement, which uses a small trained neural network.</p>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Restoration techniques table">
       <table>
         <thead><tr><th scope="col">Step</th><th scope="col">Technique</th><th scope="col">OpenCV functions</th></tr></thead>
         <tbody>
@@ -47,16 +47,16 @@
 
     <section class="card" aria-labelledby="t-score">
       <h2 id="t-score">How well does it find damage? A test on 20 photos</h2>
-      <p>The test set is the 20 photos in the <a href="https://github.com/alexz606/CVFinalProject-Presentation/tree/main/test_set"><code>test_set</code> folder</a> of the project repository. They have no official labels, so we defined one yes/no question the app answers:</p>
+      <p>The test set is the 20 photos in the <a href="https://github.com/alexz606/CVFinalProject-Presentation/tree/main/test_set" rel="noopener noreferrer"><code>test_set</code> folder</a> of the project repository. They have no official labels, so we defined one yes/no question the app answers:</p>
       <p><strong id="eval-task">Does the photo show scratch, crease, crack or dust damage that the app should repair?</strong></p>
       <ul>
         <li><strong>Ground truth:</strong> an AI agent (the project's orchestrator), not an independent human, looked at every photo, whole and in full-resolution crops, and labelled it by eye <em>before</em> running the detector. A reviewer agent and the QA agent later corrected one label: <strong>Photo 11</strong> was changed from clean to damaged, because a 3&times; crop shows white hairs and dust marks on the wall. The labels, a one-line reason for each and the revision are in <code>test_set/labels.json</code>.</li>
-        <li><strong>Prediction:</strong> the app's own damage detector (step 2 above), the exact shipped code and thresholds. It says "damaged" when it finds at least <span id="eval-rule">3.5</span> scratch marks per megapixel. At these image sizes that rule is effectively a count: 1 mark is enough for some photos and 2 for most. The table below shows the raw counts.</li>
+        <li><strong>Prediction:</strong> the app's own damage detector (step 2 above), the exact shipped code and thresholds. It says "damaged" when it finds at least <span id="eval-rule">3.5</span> scratch marks per megapixel. At these image sizes that rule is effectively a count. <span id="eval-needed">The number of marks needed differs by photo.</span> The table below shows the raw counts.</li>
         <li><strong>Reproduce:</strong> <code>node scripts/evaluate-test-set.mjs</code> writes <a href="/data/evaluation.json"><code>evaluation.json</code></a>, which this page shows.</li>
       </ul>
 
       <h3>Confusion table</h3>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Confusion table">
       <table class="confusion" id="confusion">
         <caption class="visually-hidden">Confusion table of the damage detector on 20 test photos</caption>
         <thead><tr><td></td><th scope="col">App says: damaged</th><th scope="col">App says: not damaged</th></tr></thead>
@@ -73,16 +73,16 @@
       </div>
       <p><strong>What this means:</strong> the detector finds most damaged photos (high recall) but also flags many clean ones (low precision), because straight, thin edges in a scene look like scratches to a filter. Its thresholds were tuned on these same 20 photos (the first version flagged all 20 as damaged), so this is not a held-out score and a new set of photos would likely score lower. Twenty photos is also a very small sample.</p>
       <p id="eval-history" class="footnote"></p>
-      <p><strong>Fragile decisions.</strong> <span id="eval-fragile">Several</span> photos are decided by a single mark, or sit within 10% of the threshold. One mark more or less would flip them, so treat those results as coin tosses. <span id="eval-decoder"></span></p>
+      <p><strong>Fragile decisions.</strong> <span id="eval-fragile">Several</span> photos are fragile: one mark more or less would flip the decision, or the margin to the threshold is under 10%. This includes photos with no marks that a single mark would flip. Treat those results as coin tosses. <span id="eval-decoder"></span></p>
       <details>
         <summary>Every photo: label, prediction, raw mark counts and margin</summary>
-        <div class="table-scroll">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Every photo: label, prediction, marks and margin">
         <table id="eval-rows">
           <thead><tr><th scope="col">Photo</th><th scope="col">Label (by eye)</th><th scope="col">App says</th><th scope="col">Marks</th><th scope="col">Marks / MP</th><th scope="col">Margin to 3.5</th><th scope="col">Fragile</th></tr></thead>
           <tbody></tbody>
         </table>
         </div>
-        <p class="footnote">Marks are the scratch marks the detector counted. Margin is how far the marks per megapixel are above (+) or below (&minus;) the threshold. Fragile means one mark flips the decision, or the margin is under 10%.</p>
+        <p class="footnote">Marks are the scratch marks the detector counted. Margin is how far the marks per megapixel are above (+) or below (&minus;) the threshold. Fragile means one mark more or less would flip the decision (this includes photos with no marks that one mark would flip), or the margin is under 10%.</p>
       </details>
     </section>
 
@@ -96,12 +96,12 @@
         <figure><img src="/img/eval/photo-7-mask.jpg" alt="Photo 7 with the repair mask in red along window sills, skylight beams and floor tiles" width="480" height="358" loading="lazy"><figcaption>The repair mask (not the decision)</figcaption></figure>
         <figure><img src="/img/eval/photo-7-after.jpg" alt="Photo 7 after restoring" width="480" height="358" loading="lazy"><figcaption>After</figcaption></figure>
       </div>
-      <p><strong>Why it fails:</strong> the photo is clean, but the detector counts 3 scratch marks (17 per megapixel, far above 3.5). Those 3 marks are a vertical edge at the left border and two floor-tile joints. The red window sills and skylight beams in the middle image are part of the <em>repair mask</em>, which is a separate, wider selection; it does not affect the decision. Short, straight, high-contrast edges on plain backgrounds look like thin scratches to a black-hat/top-hat filter. The low resolution (486 px wide) makes real edges as thin as scratches. Telling them apart needs context (an edge that continues an object outline is not a scratch), which simple filters don't have.</p>
+      <p><strong>Why it fails:</strong> the photo is clean, but the detector counts 3 scratch marks (17 per megapixel, far above 3.5). Those 3 marks are faint, short, straight light streaks (about 15 to 20 grey levels): one 10 px from the left border, a light floor-tile patch at the right, and a tile edge touching the bottom border. The red window sills and skylight beams in the middle image are part of the <em>repair mask</em>, which is a separate, wider selection; it does not affect the decision. Short, straight, faint streaks on plain backgrounds look like thin scratches to a black-hat/top-hat filter. The low resolution (486 px wide) makes real edges as thin as scratches. Telling them apart needs context (an edge that continues an object outline is not a scratch), which simple filters don't have.</p>
 
       <h3>False negative: <span>The Lost Cyclist</span> (a creased print)</h3>
       <div class="triptych">
         <figure><img src="/img/eval/the-lost-cyclist-before.jpg" alt="The Lost Cyclist before: a street with two high-wheel bicycles; long white creases cross the trees" width="480" height="282" loading="lazy"><figcaption>Before</figcaption></figure>
-        <figure><img src="/img/eval/the-lost-cyclist-mask.jpg" alt="The Lost Cyclist with only scattered red marks; the long creases are not marked" width="480" height="282" loading="lazy"><figcaption>The repair mask</figcaption></figure>
+        <figure><img src="/img/eval/the-lost-cyclist-mask.jpg" alt="The Lost Cyclist with only scattered red marks; only a short piece of the lower crease is marked" width="480" height="282" loading="lazy"><figcaption>The repair mask</figcaption></figure>
         <figure><img src="/img/eval/the-lost-cyclist-after.jpg" alt="The Lost Cyclist after restoring; the creases are still visible" width="480" height="282" loading="lazy"><figcaption>After</figcaption></figure>
       </div>
       <p><strong>Why it fails:</strong> this is the most obviously damaged photo in the set, but the detector counts 0 scratch marks and says "not damaged". The cause is not the width of the creases. On this busy, grainy print the candidate map fuses into one blob that covers 58.5% of the frame. A blob that large is judged to be scene, not damage, so it is dropped, and the creases go with it.</p>

@@ -45,11 +45,23 @@ async function main() {
   }
   const names = (ev.fragile?.files ?? []).map(photoName);
   if (names.length) $('eval-fragile').textContent = `${names.length} photos (${names.join(', ')})`;
+  const needs = {};
+  for (const r of ev.rows) needs[r.marksNeeded] = (needs[r.marksNeeded] ?? 0) + 1;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const needParts = Object.keys(needs).map(Number).sort((x, y) => x - y)
+    .map((k) => `${plural(k, 'mark')} for ${plural(needs[k], 'photo')}`);
+  if (needParts.length) $('eval-needed').textContent = `The number of marks a photo needs to be called damaged varies: ${needParts.join(', ')}.`;
   const d = ev.decoderCheck;
   if (d) {
+    const rowOf = (file) => ev.rows.find((r) => r.file === file);
     const diff = (d.perFile ?? []).filter((f) => !f.countMatches)
       .map((f) => `${photoName(f.file)} gives ${f.node.scratches} marks in Node and ${f.browser.scratches} in Chromium`);
-    $('eval-decoder').textContent = `Browsers and Node decode JPEGs slightly differently. We checked: ${d.allDecisionsMatch ? 'all 20 decisions match' : 'some decisions differ'}${d.photo3?.countMatches ? ' and Photo 3 is bit-identical' : ''}${diff.length ? `; ${diff.join('; ')}${d.allDecisionsMatch ? ' (same decision, smaller margin)' : ''}` : ''}. One-mark photos could still flip between environments.`;
+    const oneMark = (d.perFile ?? []).filter((f) => !f.countMatches).map((f) => {
+      const need = rowOf(f.file)?.marksNeeded;
+      return need != null && f.browser.scratches === need ? `${photoName(f.file)} has ${f.browser.scratches} marks and needs exactly ${need} in Chromium (the browser the app ships in), so there one mark decides it, although the Node count of ${f.node.scratches} is not fragile` : null;
+    }).filter(Boolean);
+    const bitIdentical = d.photo3?.maxAbsPixelDiff === 0 ? ' and the pixels of Photo 3 are identical' : '';
+    $('eval-decoder').textContent = `Browsers and Node decode JPEGs slightly differently. We checked: ${d.allDecisionsMatch ? 'all 20 decisions match' : 'some decisions differ'}${bitIdentical}${diff.length ? `; ${diff.join('; ')}${d.allDecisionsMatch ? ' (same decision, smaller margin)' : ''}` : ''}.${oneMark.length ? ` ${oneMark.join('. ')}.` : ''} One-mark photos could still flip between environments.`;
   }
   document.body.dataset.evaluation = 'loaded';
 }
