@@ -54,6 +54,8 @@ nav a {
 nav a:hover { background: var(--separator); }
 nav a[aria-current="page"] { background: var(--accent-fill); color: var(--on-accent); }
 
+/* Grid items default to min-width:auto and would stretch the track to wide tables. */
+.page > * { min-width: 0; }
 main, .page { width: min(1100px, calc(100% - 2 * var(--space-3))); margin: var(--space-4) auto; display: grid; gap: var(--space-4); }
 .card { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-6); }
 h1 { font-size: var(--font-title); line-height: 1.2; margin: 0 0 var(--space-3); }
@@ -228,6 +230,7 @@ table { border-collapse: collapse; width: 100%; font-size: var(--font-callout); 
 th, td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--separator); vertical-align: top; }
 th { color: var(--label-secondary); font-weight: var(--weight-semibold); }
 .table-scroll { overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: var(--radius-control); }
 .confusion { width: auto; min-width: 320px; }
 .confusion td.num { font-size: var(--font-title); font-weight: var(--weight-semibold); text-align: center; }
 .confusion td.ok { color: var(--success-text); }
