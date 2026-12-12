@@ -4,6 +4,8 @@
 
 v1.2 (correction, no code change): the user-parameter table now states the worker's strict checks (`sanitizeParams` in `public/js/cv-worker.js`), which match `worker-protocol.md` v1.2. v1.1 wrongly listed the looser coercions of `withParams` as accepted input.
 
+v1.2 (correction, after the worker was tightened): `sanitizeParams` now accepts `sharpen` only when `typeof v === 'number'` and the value is finite; `'0.8'`, `''`, `null` and `[1]` are no longer coerced, and the note about that looseness is removed. Same version; the pipeline itself is unchanged.
+
 ## Stages (in order)
 | Stage | Function | OpenCV calls |
 |---|---|---|
@@ -34,11 +36,10 @@ The **worker is the validation boundary**. `sanitizeParams` in `public/js/cv-wor
 |---|---|---|---|---|
 | `scratches` | boolean | `true` | `true` or `false` only. `'false'`, `0`, `'yes'` and `null` are rejected. | "Remove scratches and dust" switch |
 | `denoise` | `'off'\|'low'\|'medium'\|'high'` | `'medium'` | exactly one of the four strings | "Noise reduction" segmented control |
-| `sharpen` | number 0 .. 1.5 | `0.6` | any non-boolean value whose `Number(v)` is finite, then clamped to 0 .. 1.5 (`9` → `1.5`, `-3` → `0`). `'x'`, `NaN`, `Infinity` and `true` are rejected. | "Sharpness" slider |
+| `sharpen` | number 0 .. 1.5 | `0.6` | a value with `typeof v === 'number'` and `Number.isFinite(v)`, then clamped to 0 .. 1.5 (`9` → `1.5`, `-3` → `0`). No coercion: `'0.8'`, `''`, `null`, `[1]`, `true`, `NaN` and `Infinity` are rejected. | "Sharpness" slider |
 | `enlarge` | `1\|2` | `2` | the numbers `1` or `2` only (strict `===`). `'2'`, `4` and `null` are rejected. | "Enlarge 2x" switch |
 
-- Tested in `tests/unit/worker-helpers.test.mjs` (`sanitizeParams keeps the 4 user keys, clamps sharpen, drops everything else, rejects bad values`).
-- Known looseness in the `sharpen` check (measured, not in the tests): `Number()` also turns `'0.8'` into 0.8, `''` and `null` into 0, and `[1]` into 1, so these pass. The page always sends a number, so this is harmless; tightening it to `typeof v === 'number'` is a worker change for webassembly-expert.
+- Tested in `tests/unit/worker-helpers.test.mjs` (`sanitizeParams keeps the 4 user keys, clamps sharpen, drops everything else, rejects bad values` and `sanitizeParams: sharpen must be typeof number and finite (protocol v1.2), no coercion`).
 
 ## `pipeline.js` trusts its caller
 `restore` and `withParams` do **not** repeat the worker's strict type checks. They assume the caller (the worker, or a Node test) already validated `params`, and they coerce leniently: `scratches` is off only for `false`, `'false'` or `0`; `sharpen` uses `Number(v) || 0`, then clamps; `enlarge` uses `Number(v)`. Only these still throw `RangeError` inside the pipeline: `enlarge` not 1 or 2 after `Number()`, an unknown `denoise` level, and a bad `opts.tuned` key or value. Do not call `restore` with unchecked page input from anywhere except through the worker.
