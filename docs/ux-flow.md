@@ -28,10 +28,10 @@ One screen, top to bottom: engine status, photo area, settings, result, library.
 |---|---|---|---|---|---|
 | `empty` | first run, or "Choose another photo" | drop zone "Drop an old photo here", privacy line | - | Choose photo | Choose photo, Take photo, sample |
 | `camera` | Take photo | live preview, Capture, Cancel | - | Capture | Cancel (stops the camera) |
-| `camera-denied` | permission refused | "Camera access is off. Allow it in your browser's site settings, or choose a photo instead." | same (alert) | Choose photo | Choose photo |
+| `camera-denied` | permission refused | The preview and Capture are hidden. Only the error "Camera access is off. Allow it in your browser's site settings, or choose a photo instead.", **Cancel** and **Choose photo** remain | same (alert) | Choose photo | Choose photo or Cancel |
 | `camera-none` | no camera found or in use | "No camera found, or another app is using it. Choose a photo instead." | same (alert) | Choose photo | Choose photo |
 | `ready` | photo decoded | photo, four controls, one prominent Restore | "Photo added" | Restore | Choose another photo |
-| `working` | Restore pressed | stage name with percentage ("Removing scratches… 40%"); during Enlarge also per-tile progress ("Enlarging… tile 3 of 12, 65%"); controls disabled; page stays usable | stage, percentage and tile text, updated at most once per stage or tile | **Cancel** (set when work starts) | Cancel |
+| `working` | Restore pressed | stage name with percentage ("Removing scratches… 40%"); during Enlarge also per-tile progress ("Enlarging… tile 3 of 12, 65%"); controls disabled; page stays usable | stage, percentage and tile text, announced once per stage, not per tile (tile text is visual only). A terminal message (Stopped, Restored, any error) clears queued stage messages and is announced promptly | **Cancel** (set when work starts) | Cancel |
 | `cancelled` | Cancel pressed | "Stopped. Your original photo is untouched." Controls back; engine may show `restarting` | "Stopped" | **Restore** | Restore again, choose another |
 | `done` | worker result | before/after viewer, damage check, enlargement method named honestly, size, time; toast "Saved to Library" with a **View** link; **Download** primary | "Restored. Drag the photo to compare." | **Download** | Download, compare, Restore again, View |
 | `error` (inline) | decode failure, worker error, timeout | plain cause and next step, e.g. "This file isn't a photo we can open. Try a JPEG or PNG." | same (alert) | **Restore** (or Choose photo if the file is unreadable) | Restore again, choose another |
@@ -44,12 +44,12 @@ The viewer is itself `role=slider`, with no separate handle control.
 | Drag (pointer, touch) | moves the divider |
 | Left / Right arrow | moves 5% |
 | PageUp / PageDown | moves 25% |
-| Home / End | 0% (original) / 100% (restored) |
+| Home / End | Home: handle at the left, 100% restored. End: handle at the right, 0% restored (original). Matches `aria-valuetext`. |
 
 `aria-valuemin=0`, `aria-valuemax=100`, `aria-valuetext` "N% restored". Alt text: "Original" and "Restored photo: <name>".
 
 ## Toast
-"Saved to Library" with a **View** link (opens the library entry). Not otherwise interactive: no dismiss button, no focus trap. It fades itself out and is announced by the `done` live region, not twice. With reduced motion it simply appears and disappears.
+"Saved to Library" with a **View** link (opens the library entry). No dismiss button, no focus trap. It must not cover any control. It fades itself out, but auto-dismiss pauses while it is hovered or holds focus. The toast is not a live region: the page's single status region (`#live`) announces "Restored. Drag the photo to compare." and then "Saved to Library", in that order, so nothing is announced twice. With reduced motion it simply appears and disappears.
 
 ## Library and data states
 | State | Trigger | User sees | Live-region text | Focus | Way out |
@@ -58,10 +58,13 @@ The viewer is itself `role=slider`, with no separate handle control.
 | delete confirm | Delete on a tile | dialog "Delete this photo? This can't be undone." Delete (destructive) and Cancel (default) | dialog title | Cancel | Cancel or Esc: dialog closes, focus back on that tile's Delete |
 | deleted | Delete confirmed | tile removed | "Photo deleted" | **next tile** (previous tile if last; Choose photo if library is now empty) | none needed |
 | blocked upgrade | another tab holds the old version | banner "Close the other tabs of Old Photo Restorer to finish updating the library." | same (alert) | unchanged | close other tabs; banner clears itself |
-| DB gone | another tab reset or upgraded the data | banner "The library changed in another tab. Reload this tab." with **Reload**; shown again on every storage action (save, delete, open, reset) until reloaded | same (alert) | Reload | Reload |
+| DB gone | another tab reset or upgraded the data | banner "The library changed in another tab. Reload this tab." with **Reload**; shown again on every storage action (save, delete, open, reset) until reloaded | same (alert) | unchanged: moving focus to an unsolicited banner is disruptive. The banner text and **Reload** are in the tab order | Reload |
 | Reset app data | Reset pressed | dialog (destructive button), then deletes the database and reloads | dialog title | Cancel | Cancel or Esc |
 | reset blocked | another tab holds the database | "Close the other tabs of Old Photo Restorer to finish resetting." with **Cancel reset** | same (alert) | Cancel reset | Cancel reset (drops the pending request), or close the other tabs |
 | storage full | quota error on save | "Not enough storage to save. Download this photo now, or delete some photos from the Library." The restored photo stays in memory | same (alert) | Download | Download, or delete from the Library and save again |
 
 ## Accessibility
-One `h1`, skip link, 44 px hit targets, visible focus rings, every control labelled, native `dialog` for confirmations. Reduced motion removes slide and fade animation; reduced transparency makes glass surfaces opaque. Progress text carries the percentage, so it is never conveyed by the bar alone.
+One `h1`, skip link, 44 px hit targets for buttons (inline nav and footer links are exempt under the WCAG 2.5.8 inline exception; buttons are not), visible focus rings, every control labelled, native `dialog` for confirmations. Reduced motion removes slide and fade animation; reduced transparency makes glass surfaces opaque. Progress text carries the percentage, so it is never conveyed by the bar alone.
+
+## Changelog
+- 2026-12-12 (Wren): Home/End slider keys corrected; per-stage announcements with terminal messages first; DB-gone banner keeps focus; camera-denied hides preview and Capture; toast pauses on hover/focus; 44 px rule scoped to buttons.
